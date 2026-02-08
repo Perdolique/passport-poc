@@ -1,9 +1,10 @@
-import { eq } from 'drizzle-orm';
-import type { Database } from '../db/client';
-import { users, oauthAccounts } from '../db/schema';
-import { AccountLinkError } from './account-link-error';
-import { generateId } from './crypto';
-import type { AuthProviderId } from '../types';
+import { eq } from 'drizzle-orm'
+import type { Database } from '../db/client'
+import { oauthAccounts } from '../db/schema'
+import { AccountLinkError } from './account-link-error'
+import { generateId } from './crypto'
+import type { AuthProviderId } from '../types'
+import { insertUserWithGeneratedNickname } from './nickname'
 
 interface OAuthAccountData {
   providerId: AuthProviderId;
@@ -28,7 +29,7 @@ async function handleOAuthLogin(db: Database, accountData: OAuthAccountData): Pr
       providerId: accountData.providerId,
       providerUserId: accountData.providerUserId,
     },
-  });
+  })
 
   if (existingAccount !== undefined && existingAccount !== null) {
     // Update tokens
@@ -40,26 +41,23 @@ async function handleOAuthLogin(db: Database, accountData: OAuthAccountData): Pr
         tokenExpiresAt: accountData.tokenExpiresAt,
         updatedAt: new Date(),
       })
-      .where(eq(oauthAccounts.id, existingAccount.id));
+      .where(eq(oauthAccounts.id, existingAccount.id))
 
-    return existingAccount.userId;
+    return existingAccount.userId
   }
 
   // Create new user and OAuth account
-  const userId = generateId();
+  const userId = generateId()
 
-  await db.insert(users).values({
-    id: userId,
-    isAnonymous: false,
-  });
+  await insertUserWithGeneratedNickname(db, userId)
 
   await db.insert(oauthAccounts).values({
     id: generateId(),
     ...accountData,
     userId,
-  });
+  })
 
-  return userId;
+  return userId
 }
 
 /**
@@ -79,7 +77,7 @@ async function handleOAuthLink(
       providerId: accountData.providerId,
       providerUserId: accountData.providerUserId,
     },
-  });
+  })
 
   if (existingAccount !== undefined && existingAccount !== null) {
     if (existingAccount.userId === userId) {
@@ -92,13 +90,13 @@ async function handleOAuthLink(
           tokenExpiresAt: accountData.tokenExpiresAt,
           updatedAt: new Date(),
         })
-        .where(eq(oauthAccounts.id, existingAccount.id));
+        .where(eq(oauthAccounts.id, existingAccount.id))
     } else {
       // Linked to different user
       throw new AccountLinkError(
         'This account is already linked to another user',
         'ACCOUNT_ALREADY_LINKED'
-      );
+      )
     }
   } else {
     // Link account to current user
@@ -106,12 +104,8 @@ async function handleOAuthLink(
       id: generateId(),
       ...accountData,
       userId,
-    });
-
-    // Mark user as non-anonymous
-    await db.update(users).set({ isAnonymous: false }).where(eq(users.id, userId));
+    })
   }
 }
 
-export { handleOAuthLogin, handleOAuthLink };
-export type { OAuthAccountData };
+export { handleOAuthLogin, handleOAuthLink }

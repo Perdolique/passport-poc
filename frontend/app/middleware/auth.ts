@@ -6,7 +6,7 @@ import { useAuth } from '~/composables/use-auth'
  * Redirects to /login if no active session.
  * SSR-compatible version.
  */
-export default defineNuxtRouteMiddleware(async () => {
+export default defineNuxtRouteMiddleware(async (to) => {
   const { user, isLoading, fetchSession } = useAuth()
 
   // Wait for loading to complete
@@ -21,6 +21,11 @@ export default defineNuxtRouteMiddleware(async () => {
 
   // Redirect to login if still no user
   if (user.value === null) {
-    return navigateTo('/login')
+    return navigateTo({
+      path: '/login',
+      query: {
+        redirect: to.fullPath,
+      },
+    })
   }
 })

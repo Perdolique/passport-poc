@@ -1,6 +1,7 @@
 packages:
   - backend
   - frontend
+  - test-app
 
 catalog:
   valibot: 1.2.0

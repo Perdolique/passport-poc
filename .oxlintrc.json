@@ -5,6 +5,10 @@
     "./node_modules/eslint-config-greenpie/configs/oxlintrc.jsonc"
   ],
 
+  "ignorePatterns": [
+    "worker-configuration.d.ts"
+  ],
+
   "overrides": [
     {
       // Backend specific configuration
@@ -25,6 +29,8 @@
       "files": [
         "frontend/server/**/*.ts",
         "frontend/app/**/*.ts",
+        "test-app/server/**/*.ts",
+        "test-app/app/**/*.ts",
         "backend/src/**/*.ts"
       ],
 
@@ -75,7 +81,9 @@
         "**/vitest.config.ts",
         "**/nuxt.config.ts",
         "frontend/app/middleware/*.ts",
-        "frontend/server/api/**/*.ts"
+        "frontend/server/api/**/*.ts",
+        "test-app/nuxt.config.ts",
+        "test-app/server/api/**/*.ts"
       ],
 
       "rules": {

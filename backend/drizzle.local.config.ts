@@ -1,24 +1,24 @@
-import { defineConfig } from 'drizzle-kit';
-import { readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { defineConfig } from 'drizzle-kit'
+import { readdirSync } from 'node:fs'
+import { join } from 'node:path'
 
 // Find the local wrangler D1 database file
-const dbDir = '.wrangler/state/v3/d1/miniflare-D1DatabaseObject';
-let dbPath = '';
+const dbDir = '.wrangler/state/v3/d1/miniflare-D1DatabaseObject'
+let dbPath = ''
 
 try {
-  const files = readdirSync(dbDir);
-  const dbFile = files.find(file => file.endsWith('.sqlite'));
+  const files = readdirSync(dbDir)
+  const dbFile = files.find(file => file.endsWith('.sqlite'))
 
   if (dbFile === undefined) {
-    throw new Error('No .sqlite file found');
+    throw new Error('No .sqlite file found')
   }
 
-  dbPath = join(dbDir, dbFile);
+  dbPath = join(dbDir, dbFile)
 } catch (error) {
   throw new Error(
     'Local D1 database not found. Please run "pnpm dev" first to create the local database.', { cause: error }
-  );
+  )
 }
 
 export default defineConfig({
@@ -29,4 +29,4 @@ export default defineConfig({
   dbCredentials: {
     url: `file:${dbPath}`,
   },
-});
+})

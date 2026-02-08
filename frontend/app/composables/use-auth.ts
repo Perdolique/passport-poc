@@ -1,4 +1,4 @@
-import { useState } from '#app'
+import { useRequestHeaders, useState } from '#app'
 import { $fetch } from 'ofetch'
 import { type ComputedRef, type Ref, computed } from 'vue'
 
@@ -11,29 +11,30 @@ type UserRole = 'user' | 'admin'
  * User session data returned from auth service.
  */
 interface User {
-  id: string
-  role: UserRole
+  id: string;
+  role: UserRole;
+  nickname: string;
   twitchUser?: {
-    id: string
-    login: string
-    displayName: string
-    profileImageUrl: string
-  } | null
+    id: string;
+    login: string;
+    displayName: string;
+    profileImageUrl: string;
+  } | null;
 }
 
 /**
  * Auth composable state and methods.
  */
 interface UseAuthReturn {
-  user: Ref<User | null>
-  isLoggedIn: ComputedRef<boolean>
-  isAdmin: ComputedRef<boolean>
-  isLoading: Ref<boolean>
-  fetchSession: () => Promise<void>
-  loginWithTwitch: (redirect?: string) => void
-  loginAnonymous: () => Promise<void>
-  linkTwitch: () => void
-  logout: () => Promise<void>
+  user: Ref<User | null>;
+  isLoggedIn: ComputedRef<boolean>;
+  isAdmin: ComputedRef<boolean>;
+  isLoading: Ref<boolean>;
+  fetchSession: () => Promise<void>;
+  loginWithTwitch: (redirect?: string) => void;
+  loginAnonymous: () => Promise<void>;
+  linkTwitch: () => void;
+  logout: () => Promise<void>;
 }
 
 /**
@@ -83,8 +84,13 @@ function useAuth(): UseAuthReturn {
     isLoading.value = true
 
     try {
+      const headers = import.meta.server
+        ? useRequestHeaders(['cookie'])
+        : undefined
+
       const data = await $fetch<User>('/api/auth/session', {
         credentials: 'include',
+        headers,
       })
 
       user.value = data
@@ -103,12 +109,12 @@ function useAuth(): UseAuthReturn {
     isLoading.value = true
 
     try {
-      const data = await $fetch<User>('/api/auth/anonymous', {
+      await $fetch('/api/auth/anonymous', {
         method: 'POST',
         credentials: 'include',
       })
 
-      user.value = data
+      await fetchSession()
     } finally {
       isLoading.value = false
     }
@@ -146,5 +152,4 @@ function useAuth(): UseAuthReturn {
   }
 }
 
-export type { UserRole, User, UseAuthReturn };
-export { useAuth };
+export { useAuth }

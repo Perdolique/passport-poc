@@ -1,75 +1,66 @@
-# Nuxt Minimal Starter
+# Passport Frontend
 
-Look at the [Nuxt documentation](https://nuxt.com/docs/getting-started/introduction) to learn more.
+Nuxt 4 user-facing UI for Passport authentication.
 
-## Setup
+## What This App Handles
 
-Make sure to install dependencies:
+- Passport login UI (`/login`)
+- OAuth callback page (`/auth/callback`)
+- User dashboard/header showing immutable nickname from session
+- Admin dashboard and pages (`/admin`, `/admin/auth-providers`, `/admin/oauth-clients`, `/admin/users`, `/admin/users/:userId`), including user deletion from details page
+- Proxy API routes to backend auth/admin OAuth endpoints
+- Shared `content` layout for consistent page spacing and container width on non-admin pages
 
-```bash
-# npm
-npm install
+## OAuth Client Secrets in Admin UI
 
-# pnpm
-pnpm install
+- You cannot type client secret manually while creating a client.
+- A secret is auto-generated and shown once right after client creation.
+- You can rotate secret for an existing client from `/admin/oauth-clients`.
+- Secret rotation asks for explicit browser confirmation before the request is sent.
+- You can delete an existing client from its card.
+- Generated secret is shown once in the UI (masked by default, with copy button) and is not recoverable after page refresh.
 
-# yarn
-yarn install
+## User Deletion in Admin UI
 
-# bun
-bun install
-```
+- User deletion action is available on `/admin/users/:userId`.
+- Deletion requires explicit browser confirmation.
+- Successful deletion redirects back to `/admin/users` and shows a success banner.
+- Admin users cannot be deleted.
 
-## Development Server
+## Development
 
-Start the development server on `http://localhost:3000`:
-
-```bash
-# npm
-npm run dev
-
-# pnpm
-pnpm dev
-
-# yarn
-yarn dev
-
-# bun
-bun run dev
-```
-
-## Production
-
-Build the application for production:
+From monorepo root:
 
 ```bash
-# npm
-npm run build
-
-# pnpm
-pnpm build
-
-# yarn
-yarn build
-
-# bun
-bun run build
+pnpm dev:frontend
 ```
 
-Locally preview production build:
+Frontend runs on `http://localhost:1487`.
 
-```bash
-# npm
-npm run preview
+## Backend Proxy Routes
 
-# pnpm
-pnpm preview
+- `GET|POST /api/auth/**` → backend `/auth/**`
+- `GET /api/oauth/authorize` → backend `/oauth/authorize`
+- `GET|POST|PATCH|DELETE /api/admin/**` → backend `/admin/**`
 
-# yarn
-yarn preview
+Security note: auth/admin proxy routes reject path traversal segments (`.` / `..`) before forwarding to backend.
 
-# bun
-bun run preview
+## Redirect-Aware Login Flow
+
+The login page supports optional `redirect` query.
+
+Example:
+
+```text
+/login?redirect=/api/oauth/authorize?response_type=code&client_id=test-app-local&redirect_uri=http://localhost:1488/api/auth/callback&state=...
 ```
 
-Check out the [deployment documentation](https://nuxt.com/docs/getting-started/deployment) for more information.
+Behavior:
+
+- Auth and admin middleware redirect unauthenticated users to `/login?redirect=<fullPath>`.
+- Twitch login path forwards `redirect` to backend `/auth/twitch`
+- Anonymous login path navigates to `redirect` after session creation
+- `/auth/callback` restores session and navigates to `redirect` if provided
+- Login screen checks existing session before rendering auth buttons to avoid login flash for authenticated users.
+
+This enables external apps (like local `test-app`) to complete OAuth authorize flow through Passport UI.

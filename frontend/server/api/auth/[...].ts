@@ -8,10 +8,36 @@ import {
   getRouterParam,
   readRawBody,
   sendRedirect,
-  setResponseStatus
+  setResponseStatus,
 } from 'h3'
 
 import { useRuntimeConfig } from 'nitropack/runtime'
+
+function hasUnsafePathSegments(path: string | undefined): boolean {
+  if (path === undefined || path === null || path === '') {
+    return false
+  }
+
+  const segments = path.split('/')
+
+  for (const segment of segments) {
+    if (segment !== '') {
+      let decodedSegment = ''
+
+      try {
+        decodedSegment = decodeURIComponent(segment)
+      } catch {
+        return true
+      }
+
+      if (decodedSegment === '.' || decodedSegment === '..') {
+        return true
+      }
+    }
+  }
+
+  return false
+}
 
 /**
  * Proxy handler for passport API.
@@ -20,13 +46,17 @@ import { useRuntimeConfig } from 'nitropack/runtime'
  */
 export default defineEventHandler(async (event: H3Event) => {
   const config = useRuntimeConfig(event)
-  const path = getRouterParam(event,
-    '_')
+  const path = getRouterParam(event, '_')
   const {method} = event
   const query = getQuery(event)
 
+  if (hasUnsafePathSegments(path)) {
+    setResponseStatus(event, 400)
+    return { error: 'Invalid path' }
+  }
+
   // Build target URL
-  const targetUrl = new URL(`/auth/${path}`, config.authServiceUrl)
+  const targetUrl = new URL(`/auth/${path ?? ''}`, config.authServiceUrl)
 
   // Forward query params
   for (const [key, value] of Object.entries(query)) {
@@ -50,7 +80,7 @@ export default defineEventHandler(async (event: H3Event) => {
 
   // Read body for non-GET requests
   // oxlint-disable-next-line init-declarations
-  let body: BodyInit | undefined;
+  let body: BodyInit | undefined
 
   if (method !== 'GET' && method !== 'HEAD') {
     body = await readRawBody(event) ?? undefined

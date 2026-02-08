@@ -1,48 +1,53 @@
-import { getCookie } from 'hono/cookie';
-import type { MiddlewareHandler } from 'hono';
-import type { AppContext } from '../types';
-import { hashString } from '../lib/crypto';
+import { getCookie } from 'hono/cookie'
+import type { MiddlewareHandler } from 'hono'
+import type { AppContext } from '../types'
+import { hashString } from '../lib/crypto'
 
 // Cookie name for session
-const SESSION_COOKIE = 'session_token';
+const SESSION_COOKIE = 'session_token'
 
 /**
  * Middleware to require authentication.
  * Sets c.get('userId') and c.get('userRole') if authenticated.
  * Returns 401 if not authenticated or session expired.
  */
-function requireAuth() : MiddlewareHandler<AppContext> {
+function requireAuth(): MiddlewareHandler<AppContext> {
   return async (context, next) => {
-    const db = context.get('db');
-    const sessionToken = getCookie(context, SESSION_COOKIE);
+    const db = context.get('db')
+    const sessionToken = getCookie(context, SESSION_COOKIE)
 
     if (sessionToken === undefined || sessionToken === null) {
-      return context.json({ error: 'Authentication required' }, 401);
+      return context.json({ error: 'Authentication required' }, 401)
     }
 
-    const tokenHash = await hashString(sessionToken);
+    const tokenHash = await hashString(sessionToken)
 
     const session = await db.query.sessions.findFirst({
       where: { tokenHash },
+
       with: {
-        user: true,
+        user: {
+          with: {
+            oauthAccounts: true,
+          },
+        },
       },
-    });
+    })
 
     if (!session || session.expiresAt < new Date()) {
-      return context.json({ error: 'Invalid or expired session' }, 401);
+      return context.json({ error: 'Invalid or expired session' }, 401)
     }
 
     if (!session.user) {
-      return context.json({ error: 'User not found' }, 401);
+      return context.json({ error: 'User not found' }, 401)
     }
 
     // Store user info in context
-    context.set('userId', session.userId);
-    context.set('userRole', session.user.role);
+    context.set('userId', session.userId)
+    context.set('userRole', session.user.role)
 
-    await next();
-  };
+    await next()
+  }
 }
 
 /**
@@ -52,18 +57,18 @@ function requireAuth() : MiddlewareHandler<AppContext> {
  */
 function requireAdmin(): MiddlewareHandler<AppContext> {
   return async (context, next) => {
-    const userRole = context.get('userRole');
+    const userRole = context.get('userRole')
 
     if (!userRole) {
-      return context.json({ error: 'Authentication required' }, 401);
+      return context.json({ error: 'Authentication required' }, 401)
     }
 
     if (userRole !== 'admin') {
-      return context.json({ error: 'Admin access required' }, 403);
+      return context.json({ error: 'Admin access required' }, 403)
     }
 
-    await next();
-  };
+    await next()
+  }
 }
 
-export { requireAuth, requireAdmin };
+export { requireAuth, requireAdmin }

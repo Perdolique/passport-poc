@@ -1,39 +1,26 @@
-import type { D1Database } from '@cloudflare/workers-types';
-import type { Database } from './db/client';
-import type { UserRole } from './db/schema';
+import type { UserRole } from './db/schema'
+import type { Database } from './db/client'
 
-interface Env {
-  // D1 Database binding
-  DB: D1Database;
+/** Available auth provider identifiers */
+type AuthProviderId = 'anonymous' | 'twitch'
 
-  // Environment variables
-  TWITCH_CLIENT_ID: string;
-  TWITCH_CLIENT_SECRET: string;
-  TWITCH_REDIRECT_URI: string;
-  SESSION_SECRET: string;
-  FRONTEND_URL?: string;
+/** Auth provider types */
+type AuthProviderType = 'anonymous' | 'oauth'
+
+
+interface Variables {
+  db: Database;
+  userId?: string;
+  userRole?: UserRole;
 }
 
 interface AppContext {
   Bindings: Env;
-
-  Variables: {
-    db: Database;
-    userId?: string;
-    userRole?: UserRole;
-  };
+  Variables: Variables;
 }
 
-// Re-export provider types for convenient access
 export type {
+  AppContext,
   AuthProviderId,
   AuthProviderType,
-  ProviderConfig,
-  TwitchProviderConfig,
-  AnonymousProviderConfig,
-  UserRole,
-} from './db/schema';
-
-export { AUTH_PROVIDER_IDS, AUTH_PROVIDER_TYPES, USER_ROLES } from './db/schema';
-
-export type { AppContext };
+}

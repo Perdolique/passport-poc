@@ -3,6 +3,7 @@
 
   "references": [
     { "path": "./backend" },
-    { "path": "./frontend" }
+    { "path": "./frontend" },
+    { "path": "./test-app" }
   ]
 }

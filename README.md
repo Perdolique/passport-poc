@@ -1,13 +1,14 @@
 # Passport
 
-Authentication microservice for the Passport project. This is a monorepo containing the backend service and frontend application.
+Authentication microservice for the Passport project. This is a monorepo containing backend, Passport UI frontend, and a local OAuth consumer test app.
 
 ## Project Structure
 
 ```text
 passport/
 ├── backend/         # Cloudflare Workers backend (Hono + D1 + Drizzle)
-└── frontend/        # Nuxt 4 frontend application
+├── frontend/        # Passport Nuxt 4 frontend application
+└── test-app/        # Nuxt 4 OAuth consumer test application
 ```
 
 ## Quick Start
@@ -29,13 +30,19 @@ pnpm install
 Start the backend service:
 
 ```bash
-pnpm dev
+pnpm dev:backend
 ```
 
 Start the frontend application:
 
 ```bash
 pnpm dev:frontend
+```
+
+Start the local OAuth consumer test app:
+
+```bash
+pnpm dev:test-app
 ```
 
 ## Backend
@@ -49,7 +56,8 @@ Authentication microservice built with Cloudflare Workers.
 - 🔗 Account linking
 - 🍪 Secure session management
 - 📦 OAuth2 Authorization Server
-- 👑 Admin panel for authentication provider management
+- 🏷️ Auto-generated user nicknames
+- 👑 Admin panel for authentication provider, OAuth client, and user management (including user deletion)
 
 **Tech Stack:** Cloudflare Workers, Hono, D1 (SQLite), Drizzle ORM
 
@@ -73,10 +81,10 @@ Modern web application built with Nuxt 4.
 ### Backend Commands
 
 ```bash
-pnpm dev              # Start backend dev server (http://localhost:8787)
-pnpm deploy           # Deploy backend to Cloudflare
-pnpm test:unit        # Run backend unit tests (watch mode)
-pnpm test:unit:ci     # Run backend unit tests (CI mode)
+pnpm dev:backend              # Start backend dev server (http://localhost:8787)
+pnpm --filter backend deploy  # Deploy backend to Cloudflare
+pnpm test:unit                # Run backend unit tests (watch mode)
+pnpm test:unit:ci             # Run backend unit tests (CI mode)
 ```
 
 ### Workspace
@@ -89,10 +97,11 @@ pnpm lint             # Run oxlint code quality checks
 ### Database Commands
 
 ```bash
-pnpm db:generate      # Generate migrations from schema changes
-pnpm db:push          # Push schema to local D1 (development)
-pnpm db:migrate       # Apply migrations (production)
-pnpm db:studio        # Open Drizzle Studio GUI
+pnpm --filter backend db:generate      # Generate migrations from schema changes
+pnpm --filter backend db:migrate:local # Apply migrations to local D1
+pnpm --filter backend db:migrate       # Apply migrations (production)
+pnpm --filter backend db:studio        # Open Drizzle Studio GUI (remote config)
+pnpm --filter backend db:studio:local  # Open Drizzle Studio GUI (local config)
 ```
 
 ### Frontend Commands
@@ -100,6 +109,28 @@ pnpm db:studio        # Open Drizzle Studio GUI
 ```bash
 pnpm dev:frontend     # Start frontend dev server
 ```
+
+### Test App Commands
+
+```bash
+pnpm dev:test-app     # Start test-app dev server
+```
+
+## Local OAuth Loop
+
+1. Start backend and Passport UI:
+   - `pnpm dev:backend` (backend)
+   - `pnpm dev:frontend` (Passport UI)
+2. Create OAuth client in Passport admin (`http://localhost:1487/admin/oauth-clients`):
+   - `id`: `test-app-local`
+   - `redirect URI`: `http://localhost:1488/api/auth/callback`
+3. Copy the generated secret shown immediately after client creation.
+4. Start test-app with this secret:
+   - `NUXT_PASSPORT_CLIENT_SECRET=<generated-secret> pnpm dev:test-app`
+5. Open `http://localhost:1488` (or any internal test-app path like `http://localhost:1488/?from=abc`).
+6. Click `SIGN IN WITH PASSPORT`.
+7. Complete login in Passport UI.
+8. You are redirected back to the same test-app path, which then shows `sub`, `nickname`, `is_anonymous`, and `created_at`.
 
 ## Environment Variables
 

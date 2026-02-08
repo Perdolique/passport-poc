@@ -1,11 +1,11 @@
 // oxlint-disable complexity
-import { Hono } from 'hono';
-import type { AppContext } from '../types';
-import { users } from '../db/schema';
+import { Hono } from 'hono'
+import type { AppContext } from '../types'
 
-import { generateId, generateRandomString, generateCodeVerifier, generateCodeChallenge } from '../lib/crypto';
-import { buildTwitchAuthUrl, exchangeTwitchCode, getTwitchUser } from '../lib/twitch';
-import { createSession, validateSessionToken, deleteSession } from '../lib/session';
+import { generateId, generateRandomString, generateCodeVerifier, generateCodeChallenge } from '../lib/crypto'
+import { buildTwitchAuthUrl, exchangeTwitchCode, getTwitchUser } from '../lib/twitch'
+import { createSession, validateSessionToken, deleteSession } from '../lib/session'
+import { insertUserWithGeneratedNickname, NicknameGenerationError } from '../lib/nickname'
 import {
   setSessionCookie,
   setOAuthStateCookies,
@@ -13,45 +13,114 @@ import {
   clearOAuthStateCookies,
   getSessionToken,
   clearSessionCookie,
-} from '../lib/cookies';
-import { isProviderActive } from '../lib/auth-providers';
-import { handleOAuthLogin, handleOAuthLink } from '../lib/oauth-flows';
-import { AccountLinkError } from '../lib/account-link-error';
+} from '../lib/cookies'
 
-const auth = new Hono<AppContext>();
+import { isProviderActive } from '../lib/auth-providers'
+import { handleOAuthLogin, handleOAuthLink } from '../lib/oauth-flows'
+import { AccountLinkError } from '../lib/account-link-error'
+
+const auth = new Hono<AppContext>()
+
+function getSafeOAuthRedirectPath(redirectParam: string, frontendUrl: string): string | null {
+  const localOrigin = 'http://localhost'
+  let parsedRedirect: URL | null = null
+
+  try {
+    parsedRedirect = new URL(redirectParam, localOrigin)
+  } catch {
+    return null
+  }
+
+  if (parsedRedirect === null) {
+    return null
+  }
+
+  // Reject absolute URLs and only allow local path redirects.
+  if (parsedRedirect.origin !== localOrigin || parsedRedirect.pathname !== '/oauth/authorize') {
+    return null
+  }
+
+  const responseType = parsedRedirect.searchParams.get('response_type')
+  const clientId = parsedRedirect.searchParams.get('client_id')
+  const redirectUri = parsedRedirect.searchParams.get('redirect_uri')
+
+  if (
+    responseType !== 'code' ||
+    clientId === null ||
+    clientId === '' ||
+    redirectUri === null ||
+    redirectUri === ''
+  ) {
+    return null
+  }
+
+  const frontendAuthorizeUrl = new URL('/api/oauth/authorize', frontendUrl)
+  frontendAuthorizeUrl.search = parsedRedirect.search
+
+  return frontendAuthorizeUrl.pathname + frontendAuthorizeUrl.search
+}
+
+/**
+ * GET /auth/login
+ * Redirect users to Passport frontend login page and preserve OAuth authorize context.
+ */
+auth.get('/login', (context) => {
+  const redirectParam = context.req.query('redirect')
+
+  if (redirectParam === undefined || redirectParam === null || redirectParam === '') {
+    return context.json({ error: 'invalid_request', description: 'Missing redirect parameter' }, 400)
+  }
+
+  const frontendUrl = context.env.FRONTEND_URL ?? 'http://localhost:1487'
+  const safeRedirectPath = getSafeOAuthRedirectPath(redirectParam, frontendUrl)
+
+  if (safeRedirectPath === null) {
+    return context.json({ error: 'invalid_request', description: 'Invalid redirect parameter' }, 400)
+  }
+
+  const loginUrl = new URL('/login', frontendUrl)
+  loginUrl.searchParams.set('redirect', safeRedirectPath)
+
+  return context.redirect(loginUrl.toString())
+})
 
 /**
  * POST /auth/anonymous
  * Create an anonymous user account and session
  */
 auth.post('/anonymous', async (context) => {
-  const db = context.get('db');
+  const db = context.get('db')
 
   // Check if anonymous auth is enabled
   if (!(await isProviderActive(db, 'anonymous'))) {
-    return context.json({ error: 'Anonymous authentication is disabled' }, 403);
+    return context.json({ error: 'Anonymous authentication is disabled' }, 403)
   }
 
   // Create anonymous user
-  const userId = generateId();
+  const userId = generateId()
 
-  await db.insert(users).values({
-    id: userId,
-    isAnonymous: true,
-  });
+  try {
+    await insertUserWithGeneratedNickname(db, userId)
+  } catch (error) {
+    if (error instanceof NicknameGenerationError) {
+      return context.json({ error: 'Failed to generate nickname' }, 500)
+    }
+
+    throw error
+  }
 
   // Create session
-  const { sessionToken, expiresAt } = await createSession(db, userId);
+  const { sessionToken, expiresAt } = await createSession(db, userId)
 
   // Set session cookie
-  setSessionCookie(context, sessionToken);
+  setSessionCookie(context, sessionToken)
 
   return context.json({
     userId,
     isAnonymous: true,
     expiresAt: expiresAt.toISOString(),
-  });
-});
+  })
+})
 
 /**
  * GET /auth/twitch
@@ -61,21 +130,21 @@ auth.post('/anonymous', async (context) => {
  * - link: if "true", will link Twitch to existing authenticated account instead of creating new
  */
 auth.get('/twitch', async (context) => {
-  const db = context.get('db');
-  const { TWITCH_CLIENT_ID, TWITCH_REDIRECT_URI } = context.env;
+  const db = context.get('db')
+  const { TWITCH_CLIENT_ID, TWITCH_REDIRECT_URI } = context.env
 
   // Check if Twitch provider is enabled
   if (!(await isProviderActive(db, 'twitch'))) {
-    return context.json({ error: 'Twitch authentication is disabled' }, 403);
+    return context.json({ error: 'Twitch authentication is disabled' }, 403)
   }
 
-  const linkMode = context.req.query('link') === 'true';
-  const redirectParam = context.req.query('redirect');
+  const linkMode = context.req.query('link') === 'true'
+  const redirectParam = context.req.query('redirect')
 
   // Generate PKCE values
-  const state = generateRandomString(32);
-  const codeVerifier = generateCodeVerifier();
-  const codeChallenge = await generateCodeChallenge(codeVerifier);
+  const state = generateRandomString(32)
+  const codeVerifier = generateCodeVerifier()
+  const codeChallenge = await generateCodeChallenge(codeVerifier)
 
   // Store state and verifier in cookies
   setOAuthStateCookies(context, {
@@ -83,7 +152,7 @@ auth.get('/twitch', async (context) => {
     verifier: codeVerifier,
     linkMode,
     redirect: redirectParam ?? undefined,
-  });
+  })
 
   // Build authorization URL
   const authUrl = buildTwitchAuthUrl({
@@ -91,10 +160,10 @@ auth.get('/twitch', async (context) => {
     redirectUri: TWITCH_REDIRECT_URI,
     state,
     codeChallenge,
-  });
+  })
 
-  return context.redirect(authUrl);
-});
+  return context.redirect(authUrl)
+})
 
 /**
  * GET /auth/twitch/callback
@@ -105,18 +174,18 @@ auth.get('/twitch', async (context) => {
  * 2. Link: Links Twitch to currently authenticated user (when oauth_link_mode cookie is set)
  */
 auth.get('/twitch/callback', async (context) => {
-  const { TWITCH_CLIENT_ID, TWITCH_CLIENT_SECRET, TWITCH_REDIRECT_URI } = context.env;
-  const db = context.get('db');
+  const { TWITCH_CLIENT_ID, TWITCH_CLIENT_SECRET, TWITCH_REDIRECT_URI } = context.env
+  const db = context.get('db')
 
   // Get query parameters
-  const code = context.req.query('code');
-  const stateParam = context.req.query('state');
-  const error = context.req.query('error');
+  const code = context.req.query('code')
+  const stateParam = context.req.query('state')
+  const error = context.req.query('error')
 
   // Handle OAuth errors
   if (error !== undefined && error !== null && error !== '') {
-    const errorDescription = context.req.query('error_description') ?? 'Unknown error';
-    return context.json({ error, description: errorDescription }, 400);
+    const errorDescription = context.req.query('error_description') ?? 'Unknown error'
+    return context.json({ error, description: errorDescription }, 400)
   }
 
   if (
@@ -127,36 +196,36 @@ auth.get('/twitch/callback', async (context) => {
     stateParam === null ||
     stateParam === ''
   ) {
-    return context.json({ error: 'Missing code or state parameter' }, 400);
+    return context.json({ error: 'Missing code or state parameter' }, 400)
   }
 
   // Get and validate OAuth cookies
-  const { state, verifier, linkMode, redirect } = getOAuthStateCookies(context);
+  const { state, verifier, linkMode, redirect } = getOAuthStateCookies(context)
 
   if (state === undefined || state === null || state !== stateParam) {
-    return context.json({ error: 'Invalid state parameter' }, 400);
+    return context.json({ error: 'Invalid state parameter' }, 400)
   }
 
   if (verifier === undefined || verifier === null) {
-    return context.json({ error: 'Missing code verifier' }, 400);
+    return context.json({ error: 'Missing code verifier' }, 400)
   }
 
   // Clean up OAuth cookies
-  clearOAuthStateCookies(context);
+  clearOAuthStateCookies(context)
 
   // If in link mode, verify user is authenticated
-  let currentUserId: string | null = null;
+  let currentUserId: string | null = null
 
   if (linkMode) {
-    const sessionToken = getSessionToken(context);
+    const sessionToken = getSessionToken(context)
 
     if (sessionToken !== null) {
-      const session = await validateSessionToken(db, sessionToken);
-      currentUserId = session?.userId ?? null;
+      const session = await validateSessionToken(db, sessionToken)
+      currentUserId = session?.userId ?? null
     }
 
     if (currentUserId === null) {
-      return context.json({ error: 'Authentication required for linking' }, 401);
+      return context.json({ error: 'Authentication required for linking' }, 401)
     }
   }
 
@@ -168,13 +237,13 @@ auth.get('/twitch/callback', async (context) => {
       clientSecret: TWITCH_CLIENT_SECRET,
       redirectUri: TWITCH_REDIRECT_URI,
       codeVerifier: verifier,
-    });
+    })
 
     // Get Twitch user info
     const twitchUser = await getTwitchUser({
       accessToken: tokens.access_token,
       clientId: TWITCH_CLIENT_ID,
-    });
+    })
 
     // Prepare OAuth account data
     const accountData = {
@@ -183,92 +252,92 @@ auth.get('/twitch/callback', async (context) => {
       accessToken: tokens.access_token,
       refreshToken: tokens.refresh_token,
       tokenExpiresAt: new Date(Date.now() + tokens.expires_in * 1000),
-    };
+    }
 
-    let userId = '';
+    let userId = ''
 
     if (linkMode && currentUserId !== null) {
       // Link mode: attach Twitch to existing user
       try {
-        await handleOAuthLink(db, currentUserId, accountData);
-        userId = currentUserId;
+        await handleOAuthLink(db, currentUserId, accountData)
+        userId = currentUserId
       } catch (error) {
         if (error instanceof AccountLinkError && error.code === 'ACCOUNT_ALREADY_LINKED') {
-          return context.json({ error: 'This Twitch account is already linked to another user' }, 409);
+          return context.json({ error: 'This Twitch account is already linked to another user' }, 409)
         }
-        throw error;
+        throw error
       }
     } else {
       // Login mode: create or login user
-      userId = await handleOAuthLogin(db, accountData);
+      userId = await handleOAuthLogin(db, accountData)
 
       // Create session
-      const { sessionToken } = await createSession(db, userId);
-      setSessionCookie(context, sessionToken);
+      const { sessionToken } = await createSession(db, userId)
+      setSessionCookie(context, sessionToken)
     }
 
     // Redirect to frontend callback page
-    const frontendUrl = context.env.FRONTEND_URL ?? 'http://localhost:1487';
-    const callbackUrl = new URL('/auth/callback', frontendUrl);
+    const frontendUrl = context.env.FRONTEND_URL ?? 'http://localhost:1487'
+    const callbackUrl = new URL('/auth/callback', frontendUrl)
 
     // Add redirect parameter if it was provided
     if (redirect !== undefined && redirect !== null && redirect !== '') {
-      callbackUrl.searchParams.set('redirect', redirect);
+      callbackUrl.searchParams.set('redirect', redirect)
     }
 
-    return context.redirect(callbackUrl.toString());
+    return context.redirect(callbackUrl.toString())
   } catch (error) {
     // oxlint-disable-next-line no-console
-    console.error('Twitch OAuth error:', error);
-    return context.json({ error: 'Authentication failed' }, 500);
+    console.error('Twitch OAuth error:', error)
+    return context.json({ error: 'Authentication failed' }, 500)
   }
-});
+})
 
 /**
  * GET /auth/session
  * Validate current session and return user info
  */
 auth.get('/session', async (context) => {
-  const db = context.get('db');
+  const db = context.get('db')
 
   // Get session token from cookie or Authorization header
-  const sessionToken = getSessionToken(context);
+  const sessionToken = getSessionToken(context)
 
   if (sessionToken === null) {
-    return context.json({ error: 'No session token provided' }, 401);
+    return context.json({ error: 'No session token provided' }, 401)
   }
 
   // Validate session
-  const session = await validateSessionToken(db, sessionToken);
+  const session = await validateSessionToken(db, sessionToken)
 
   if (!session) {
-    return context.json({ error: 'Invalid or expired session' }, 401);
+    return context.json({ error: 'Invalid or expired session' }, 401)
   }
 
   if (!session.user) {
-    return context.json({ error: 'User not found' }, 401);
+    return context.json({ error: 'User not found' }, 401)
   }
 
   // Get Twitch account if linked
-  const twitchAccount = session.user?.oauthAccounts?.[0];
-  let twitchUser = null;
+  const twitchAccount = session.user?.oauthAccounts?.[0]
+  let twitchUser = null
 
   if (twitchAccount !== undefined && twitchAccount !== null) {
     try {
       const twitchUserData = await getTwitchUser({
         accessToken: twitchAccount.accessToken,
         clientId: context.env.TWITCH_CLIENT_ID,
-      });
+      })
 
       twitchUser = {
         id: twitchUserData.id,
         login: twitchUserData.login,
         displayName: twitchUserData.display_name,
         profileImageUrl: twitchUserData.profile_image_url,
-      };
+      }
     } catch (error) {
       // oxlint-disable-next-line no-console
-      console.error('Failed to fetch Twitch user:', error);
+      console.error('Failed to fetch Twitch user:', error)
       // Continue without Twitch user data
     }
   }
@@ -276,27 +345,28 @@ auth.get('/session', async (context) => {
   return context.json({
     id: session.userId,
     role: session.user.role,
+    nickname: session.user.nickname,
     twitchUser,
-  });
-});
+  })
+})
 
 /**
  * POST /auth/logout
  * Invalidate current session
  */
 auth.post('/logout', async (context) => {
-  const db = context.get('db');
+  const db = context.get('db')
 
-  const sessionToken = getSessionToken(context);
+  const sessionToken = getSessionToken(context)
 
   if (sessionToken !== null) {
-    await deleteSession(db, sessionToken);
+    await deleteSession(db, sessionToken)
   }
 
   // Clear session cookie
-  clearSessionCookie(context);
+  clearSessionCookie(context)
 
-  return context.json({ success: true });
-});
+  return context.json({ success: true })
+})
 
-export { auth };
+export { auth }

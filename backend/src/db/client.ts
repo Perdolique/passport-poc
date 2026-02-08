@@ -1,10 +1,17 @@
-import { drizzle } from 'drizzle-orm/d1';
-import type { D1Database } from '@cloudflare/workers-types';
-import * as schema from './schema';
-import { relations } from './relations';
+import { drizzle } from 'drizzle-orm/d1'
+import * as schema from './schema'
+import { relations } from './relations'
 
-export type Database = ReturnType<typeof createDb>;
+type Database = ReturnType<typeof createDb>
 
-export function createDb(d1: D1Database) {
-  return drizzle(d1, { schema, relations });
+function createDb(d1: D1Database) {
+  return drizzle(d1, {
+    schema,
+    relations,
+  })
+}
+
+export {
+  type Database,
+  createDb,
 }

@@ -8,15 +8,15 @@ export default defineNuxtConfig({
   },
 
   experimental: {
-    nitroAutoImports: true
+    nitroAutoImports: true,
   },
 
   devServer: {
-    port: 1487
+    port: 1487,
   },
 
   devtools: {
-    enabled: true
+    enabled: true,
   },
 
   runtimeConfig: {

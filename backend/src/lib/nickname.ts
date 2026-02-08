@@ -1,0 +1,112 @@
+import type { Database } from '../db/client'
+import { users } from '../db/schema'
+
+const MAX_NICKNAME_GENERATION_ATTEMPTS = 10
+
+const ADJECTIVES = [
+  'brisk',
+  'calm',
+  'clever',
+  'crisp',
+  'fierce',
+  'gentle',
+  'mellow',
+  'nimble',
+  'rapid',
+  'steady',
+  'swift',
+  'vivid',
+]
+
+const NOUNS = [
+  'badger',
+  'falcon',
+  'fox',
+  'lynx',
+  'otter',
+  'panda',
+  'raven',
+  'salmon',
+  'sparrow',
+  'tiger',
+  'wolf',
+  'yak',
+]
+
+class NicknameGenerationError extends Error {
+  constructor() {
+    super('Failed to generate unique nickname')
+    this.name = 'NicknameGenerationError'
+  }
+}
+
+function getRandomIndex(maxExclusive: number): number {
+  if (maxExclusive < 1) {
+    throw new Error('Random index upper bound must be greater than zero')
+  }
+
+  const values = new Uint32Array(1)
+  crypto.getRandomValues(values)
+
+  return values[0] % maxExclusive
+}
+
+function generateNicknameCandidate(): string {
+  const adjective = ADJECTIVES[getRandomIndex(ADJECTIVES.length)]
+  const noun = NOUNS[getRandomIndex(NOUNS.length)]
+  const suffix = String(getRandomIndex(10_000)).padStart(4, '0')
+
+  return `${adjective}-${noun}-${suffix}`
+}
+
+function collectErrorMessages(error: unknown): string[] {
+  if (!(error instanceof Error)) {
+    return []
+  }
+
+  const messages = [error.message]
+  let currentCause = error.cause
+
+  while (currentCause instanceof Error) {
+    messages.push(currentCause.message)
+    currentCause = currentCause.cause
+  }
+
+  return messages
+}
+
+function isNicknameUniqueConstraintError(error: unknown): boolean {
+  const messages = collectErrorMessages(error)
+
+  return messages.some((message) =>
+    message.includes('UNIQUE constraint failed: users.nickname')
+  )
+}
+
+async function insertUserWithGeneratedNickname(db: Database, userId: string): Promise<string> {
+  for (let attempt = 0; attempt < MAX_NICKNAME_GENERATION_ATTEMPTS; attempt += 1) {
+    const nickname = generateNicknameCandidate()
+
+    try {
+      // oxlint-disable-next-line no-await-in-loop
+      await db.insert(users).values({
+        id: userId,
+        nickname,
+      })
+
+      return nickname
+    } catch (error) {
+      if (!isNicknameUniqueConstraintError(error)) {
+        throw error
+      }
+    }
+  }
+
+  throw new NicknameGenerationError()
+}
+
+export {
+  NicknameGenerationError,
+  insertUserWithGeneratedNickname,
+  generateNicknameCandidate,
+}

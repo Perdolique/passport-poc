@@ -1,13 +1,13 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { isProviderActive } from '../auth-providers';
-import type { Database } from '../../db/client';
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { isProviderActive } from '../auth-providers'
+import type { Database } from '../../db/client'
 
 describe('auth-providers', () => {
-  let mockDb: Database = undefined as unknown as Database;
-  let mockFindFirst: ReturnType<typeof vi.fn> = vi.fn();
+  let mockDb: Database = undefined as unknown as Database
+  let mockFindFirst: ReturnType<typeof vi.fn> = vi.fn()
 
   beforeEach(() => {
-    mockFindFirst = vi.fn();
+    mockFindFirst = vi.fn()
 
     mockDb = {
       query: {
@@ -15,40 +15,40 @@ describe('auth-providers', () => {
           findFirst: mockFindFirst,
         },
       },
-    } as unknown as Database;
+    } as unknown as Database
 
-    vi.clearAllMocks();
-  });
+    vi.clearAllMocks()
+  })
 
   describe(isProviderActive, () => {
     it('should return true if provider is active', async () => {
       mockFindFirst.mockResolvedValue({
         id: 'twitch',
         isActive: true,
-      });
+      })
 
-      const result = await isProviderActive(mockDb, 'twitch');
+      const result = await isProviderActive(mockDb, 'twitch')
 
-      expect(result).toBeTruthy();
-    });
+      expect(result).toBeTruthy()
+    })
 
     it('should return false if provider is inactive', async () => {
       mockFindFirst.mockResolvedValue({
         id: 'anonymous',
         isActive: false,
-      });
+      })
 
-      const result = await isProviderActive(mockDb, 'anonymous');
+      const result = await isProviderActive(mockDb, 'anonymous')
 
-      expect(result).toBeFalsy();
-    });
+      expect(result).toBeFalsy()
+    })
 
     it('should return false if provider not found', async () => {
-      mockFindFirst.mockResolvedValue(null);
+      mockFindFirst.mockResolvedValue(null)
 
-      const result = await isProviderActive(mockDb, 'twitch');
+      const result = await isProviderActive(mockDb, 'twitch')
 
-      expect(result).toBeFalsy();
-    });
-  });
-});
+      expect(result).toBeFalsy()
+    })
+  })
+})
