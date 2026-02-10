@@ -1,0 +1,21 @@
+{
+  "name": "test-app",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "nuxt build",
+    "dev": "nuxt dev",
+    "generate": "nuxt generate",
+    "preview": "nuxt preview",
+    "postinstall": "nuxt prepare",
+    "test:typecheck": "nuxt typecheck"
+  },
+  "dependencies": {
+    "nuxt": "4.3.0",
+    "vue": "3.5.27",
+    "vue-router": "5.0.1"
+  },
+  "devDependencies": {
+    "vue-tsc": "3.2.4"
+  }
+}

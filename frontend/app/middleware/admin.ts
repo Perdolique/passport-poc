@@ -1,11 +1,12 @@
-import { useAuth } from '~/composables/useAuth'
+import { defineNuxtRouteMiddleware, navigateTo } from '#app'
+import { useAuth } from '~/composables/use-auth'
 
 /**
  * Admin middleware - protects admin routes.
  * Requires authentication and admin role.
  * Redirects to /login if not authenticated, to / if not admin.
  */
-export default defineNuxtRouteMiddleware(async () => {
+export default defineNuxtRouteMiddleware(async (to) => {
   const { user, isAdmin, isLoading, fetchSession } = useAuth()
 
   // Wait for loading to complete
@@ -20,7 +21,12 @@ export default defineNuxtRouteMiddleware(async () => {
 
   // Redirect to login if not authenticated
   if (user.value === null) {
-    return navigateTo('/login')
+    return navigateTo({
+      path: '/login',
+      query: {
+        redirect: to.fullPath,
+      },
+    })
   }
 
   // Redirect to home if not admin

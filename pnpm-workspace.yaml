@@ -1,6 +1,11 @@
 packages:
   - backend
   - frontend
+  - test-app
+
+catalog:
+  valibot: 1.2.0
+  vitest: 4.0.18
 
 onlyBuiltDependencies:
   - '@parcel/watcher'

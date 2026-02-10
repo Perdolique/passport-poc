@@ -4,22 +4,25 @@
   "description": "Passport authentication service",
   "private": true,
   "scripts": {
-    "dev": "pnpm --filter backend dev",
+    "dev:backend": "pnpm --filter backend dev",
     "dev:frontend": "pnpm --filter frontend dev",
-    "deploy": "pnpm --filter backend deploy",
+    "dev:test-app": "pnpm --filter test-app dev",
+    "lint": "oxlint --quiet --type-aware --report-unused-disable-directives-severity error",
     "test:typecheck": "pnpm -r test:typecheck",
-    "test:unit": "pnpm --filter backend test:unit",
-    "test:unit:ci": "pnpm --filter backend test:unit:ci",
-    "db": "pnpm --filter backend db",
-    "db:generate": "pnpm --filter backend db:generate",
-    "db:push": "pnpm --filter backend db:push",
-    "db:push:local": "pnpm --filter backend db:push:local",
-    "db:migrate": "pnpm --filter backend db:migrate",
-    "db:migrate:local": "pnpm --filter backend db:migrate:local",
-    "db:studio": "pnpm --filter backend db:studio"
+    "test:unit:ci": "pnpm -r test:unit:ci",
+    "test:unit": "pnpm -r test:unit",
+    "update:all": "taze --recursive --interactive --include-locked",
+    "prepare": "husky"
   },
   "keywords": [],
-  "author": "",
+  "author": "Pier Dolique (Perdoloque)",
   "license": "Unlicense",
-  "packageManager": "pnpm@10.28.2"
+  "packageManager": "pnpm@10.28.2",
+  "devDependencies": {
+    "eslint-config-greenpie": "15.0.1-17",
+    "husky": "9.1.7",
+    "oxlint": "1.42.0",
+    "oxlint-tsgolint": "0.11.4",
+    "taze": "19.9.2"
+  }
 }

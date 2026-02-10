@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { $fetch } from 'ofetch'
+import { definePageMeta } from '#imports'
+import { $fetch, FetchError } from 'ofetch'
+import { onMounted, ref } from 'vue'
 
 definePageMeta({
   middleware: 'admin',
@@ -15,14 +17,14 @@ interface AuthProvider {
 
 const providers = ref<AuthProvider[]>([])
 const loading = ref(true)
-const error = ref<string | null>(null)
+const errorMessage = ref<string | null>(null)
 
 /**
  * Fetch list of auth providers from backend
  */
 async function fetchProviders() {
   loading.value = true
-  error.value = null
+  errorMessage.value = null
 
   try {
     const data = await $fetch<{ providers: AuthProvider[] }>(
@@ -34,8 +36,12 @@ async function fetchProviders() {
 
     providers.value = data.providers
   }
-  catch (err: any) {
-    error.value = err.data?.error || 'Failed to load providers'
+  catch (error) {
+    if (error instanceof FetchError) {
+      errorMessage.value = error.data?.error || 'Failed to load providers'
+    } else {
+      errorMessage.value = 'Failed to load providers'
+    }
   }
   finally {
     loading.value = false
@@ -63,67 +69,72 @@ async function toggleProvider(provider: AuthProvider) {
     // Update local state
     provider.isActive = data.provider.isActive
   }
-  catch (err: any) {
+  catch (error) {
     // Revert on error
     provider.isActive = previousState
-    error.value = err.data?.error || 'Failed to update provider'
+
+    if (error instanceof FetchError) {
+      errorMessage.value = error.data?.error || 'Failed to update provider'
+    } else {
+      errorMessage.value = 'Failed to update provider'
+    }
   }
 }
 
 // Fetch providers on mount
 onMounted(() => {
-  fetchProviders()
+  void fetchProviders()
 })
 </script>
 
 <template>
-  <div class="auth-providers">
-    <header class="page-header">
-      <h1>Authentication Providers</h1>
-      <p class="page-description">
-        Manage OAuth providers and authentication methods for your application
-      </p>
-    </header>
+  <div :class="$style['auth-providers']">
+    <PageHeader
+      title="Authentication Providers"
+      description="Manage OAuth providers and authentication methods for your application"
+    />
 
-    <div v-if="loading" class="loading">
-      <div class="spinner"></div>
+    <div v-if="loading" :class="$style.loading">
+      <div :class="$style.spinner"></div>
       Loading providers...
     </div>
 
-    <div v-else-if="error" class="error-state">
-      <div class="error-icon">⚠️</div>
-      <p class="error-message">{{ error }}</p>
+    <div v-else-if="errorMessage" :class="$style['error-state']">
+      <div :class="$style['error-icon']">⚠️</div>
+      <p :class="$style['error-message']">{{ errorMessage }}</p>
       <button @click="fetchProviders" class="btn btn--primary">
         Retry
       </button>
     </div>
 
-    <div v-else class="providers-grid">
+    <div v-else :class="$style['providers-grid']">
       <div
         v-for="provider in providers"
         :key="provider.id"
-        class="provider-card"
+        :class="$style['provider-card']"
       >
-        <div class="provider-card__header">
-          <div class="provider-card__info">
-            <h3 class="provider-card__name">{{ provider.name }}</h3>
-            <span class="provider-card__type">{{ provider.type }}</span>
+        <div :class="$style['provider-card__header']">
+          <div :class="$style['provider-card__info']">
+            <h3 :class="$style['provider-card__name']">{{ provider.name }}</h3>
+            <span :class="$style['provider-card__type']">{{ provider.type }}</span>
           </div>
 
-          <label class="toggle-switch">
+          <label :class="$style['toggle-switch']">
             <input
               type="checkbox"
               :checked="provider.isActive"
               @change="toggleProvider(provider)"
             >
-            <span class="toggle-slider" />
+            <span :class="$style['toggle-slider']" />
           </label>
         </div>
 
-        <div class="provider-card__status">
+        <div :class="$style['provider-card__status']">
           <span
-            class="status-badge"
-            :class="{ 'status-badge--active': provider.isActive }"
+            :class="[
+              $style['status-badge'],
+              provider.isActive ? $style['status-badge--active'] : '',
+            ]"
           >
             {{ provider.isActive ? '✓ Active' : '✗ Inactive' }}
           </span>
@@ -133,186 +144,169 @@ onMounted(() => {
   </div>
 </template>
 
-<style scoped>
-.auth-providers {
-  max-inline-size: 60rem;
-}
+<style module>
+  .auth-providers {
+    inline-size: 100%;
+  }
 
-.page-header {
-  margin-block-end: var(--space-6);
+  .loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-8);
+    color: var(--text-muted);
+  }
 
-  & h1 {
-    font-size: 1.75rem;
-    font-weight: 700;
+  .spinner {
+    inline-size: 2rem;
+    block-size: 2rem;
+    border: 3px solid var(--border);
+    border-block-start-color: var(--primary);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  .error-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-8);
+    text-align: center;
+  }
+
+  .error-icon {
+    font-size: 3rem;
+  }
+
+  .error-message {
+    color: var(--error);
+    font-weight: 500;
+  }
+
+  .providers-grid {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .provider-card {
+    padding: var(--space-5);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    transition:
+      border-color var(--transition-fast),
+      box-shadow var(--transition-fast);
+
+    &:hover {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px oklch(from var(--primary) l c h / 0.05);
+    }
+  }
+
+  .provider-card__header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: var(--space-4);
+    margin-block-end: var(--space-3);
+  }
+
+  .provider-card__info {
+    flex: 1;
+  }
+
+  .provider-card__name {
+    font-size: 1.125rem;
+    font-weight: 600;
     margin-block-end: var(--space-2);
   }
-}
 
-.page-description {
-  color: var(--text-muted);
-  font-size: 0.9375rem;
-}
-
-.loading {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-8);
-  color: var(--text-muted);
-}
-
-.spinner {
-  inline-size: 2rem;
-  block-size: 2rem;
-  border: 3px solid var(--border);
-  border-block-start-color: var(--primary);
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
+  .provider-card__type {
+    display: inline-block;
+    padding: var(--space-1) var(--space-2);
+    background: var(--background);
+    color: var(--text-muted);
+    border-radius: var(--radius-sm);
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
   }
-}
 
-.error-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-8);
-  text-align: center;
-}
-
-.error-icon {
-  font-size: 3rem;
-}
-
-.error-message {
-  color: var(--error);
-  font-weight: 500;
-}
-
-.providers-grid {
-  display: grid;
-  gap: var(--space-4);
-}
-
-.provider-card {
-  padding: var(--space-5);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  transition:
-    border-color var(--transition-fast),
-    box-shadow var(--transition-fast);
-
-  &:hover {
-    border-color: var(--primary);
-    box-shadow: 0 0 0 3px oklch(from var(--primary) l c h / 0.05);
+  .provider-card__status {
+    margin-block-start: var(--space-2);
   }
-}
 
-.provider-card__header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: var(--space-4);
-  margin-block-end: var(--space-3);
-}
+  .status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: var(--space-1) var(--space-3);
+    background: var(--border);
+    color: var(--text-muted);
+    border-radius: var(--radius-md);
+    font-size: 0.8125rem;
+    font-weight: 500;
 
-.provider-card__info {
-  flex: 1;
-}
-
-.provider-card__name {
-  font-size: 1.125rem;
-  font-weight: 600;
-  margin-block-end: var(--space-2);
-}
-
-.provider-card__type {
-  display: inline-block;
-  padding: var(--space-1) var(--space-2);
-  background: var(--background);
-  color: var(--text-muted);
-  border-radius: var(--radius-sm);
-  font-size: 0.75rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.provider-card__status {
-  margin-block-start: var(--space-2);
-}
-
-.status-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-1) var(--space-3);
-  background: var(--border);
-  color: var(--text-muted);
-  border-radius: var(--radius-md);
-  font-size: 0.8125rem;
-  font-weight: 500;
-
-  &--active {
-    background: oklch(55% 0.2 145 / 0.15);
-    color: oklch(45% 0.2 145);
+    &--active {
+      background: oklch(55% 0.2 145 / 0.15);
+      color: oklch(45% 0.2 145);
+    }
   }
-}
 
-/* Toggle switch */
-.toggle-switch {
-  position: relative;
-  display: inline-block;
-  inline-size: 3rem;
-  block-size: 1.75rem;
-  flex-shrink: 0;
-}
+  .toggle-switch {
+    position: relative;
+    display: inline-block;
+    inline-size: 3rem;
+    block-size: 1.75rem;
+    flex-shrink: 0;
+  }
 
-.toggle-switch input {
-  opacity: 0;
-  inline-size: 0;
-  block-size: 0;
-}
+  .toggle-switch input {
+    opacity: 0;
+    inline-size: 0;
+    block-size: 0;
+  }
 
-.toggle-slider {
-  position: absolute;
-  cursor: pointer;
-  inset: 0;
-  background-color: var(--border);
-  transition: background-color var(--transition-normal);
-  border-radius: var(--radius-full);
-
-  &::before {
+  .toggle-slider {
     position: absolute;
-    content: "";
-    block-size: 1.25rem;
-    inline-size: 1.25rem;
-    inset-inline-start: 0.25rem;
-    inset-block-end: 0.25rem;
-    background-color: var(--surface);
-    transition: transform var(--transition-normal);
-    border-radius: 50%;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+    cursor: pointer;
+    inset: 0;
+    background-color: var(--border);
+    transition: background-color var(--transition-normal);
+    border-radius: var(--radius-full);
+
+    &::before {
+      position: absolute;
+      content: "";
+      block-size: 1.25rem;
+      inline-size: 1.25rem;
+      inset-inline-start: 0.25rem;
+      inset-block-end: 0.25rem;
+      background-color: var(--surface);
+      transition: transform var(--transition-normal);
+      border-radius: 50%;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+    }
   }
-}
 
-input:checked + .toggle-slider {
-  background-color: var(--primary);
-}
+  input:checked + .toggle-slider {
+    background-color: var(--primary);
+  }
 
-input:checked + .toggle-slider::before {
-  transform: translateX(1.25rem);
-}
+  input:checked + .toggle-slider::before {
+    transform: translateX(1.25rem);
+  }
 
-input:focus + .toggle-slider {
-  box-shadow: 0 0 0 3px oklch(from var(--primary) l c h / 0.2);
-}
+  input:focus + .toggle-slider {
+    box-shadow: 0 0 0 3px oklch(from var(--primary) l c h / 0.2);
+  }
 </style>
-

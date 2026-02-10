@@ -9,6 +9,8 @@ Authentication microservice for the Passport project. Handles anonymous user cre
 - 🔗 Account linking (attach OAuth providers to existing users)
 - 🍪 Secure session management with HTTP-only cookies
 - 📦 OAuth2 Authorization Server (for "Login with Passport")
+- 🏷️ Auto-generated immutable nicknames for users
+- 👑 Admin API for auth provider, OAuth client, and user management
 
 ## Tech Stack
 
@@ -49,7 +51,8 @@ SESSION_SECRET=generate_a_random_32_char_string_here
 
 ```jsonc
 "vars": {
-  "TWITCH_REDIRECT_URI": "http://localhost:8787/auth/twitch/callback"
+  "TWITCH_REDIRECT_URI": "http://localhost:8787/auth/twitch/callback",
+  "FRONTEND_URL": "http://localhost:1487"
 }
 ```
 
@@ -58,7 +61,7 @@ SESSION_SECRET=generate_a_random_32_char_string_here
 From the monorepo root:
 
 ```bash
-pnpm dev
+pnpm dev:backend
 ```
 
 Or from the backend directory:
@@ -75,11 +78,11 @@ Server starts at `http://localhost:8787`
 From the monorepo root:
 
 ```bash
-pnpm db:generate      # Generate migrations from schema changes
-pnpm db:push:local    # Push schema to local D1 (development, fast)
-pnpm db:migrate:local # Apply migrations to local D1
-pnpm db:migrate       # Apply migrations (production)
-pnpm db:studio        # Open Drizzle Studio GUI
+pnpm --filter backend db:generate      # Generate migrations from schema changes
+pnpm --filter backend db:migrate:local # Apply migrations to local D1
+pnpm --filter backend db:migrate       # Apply migrations (production)
+pnpm --filter backend db:studio        # Open Drizzle Studio GUI (remote config)
+pnpm --filter backend db:studio:local  # Open Drizzle Studio GUI (local config)
 ```
 
 Or from the backend directory:
@@ -87,7 +90,6 @@ Or from the backend directory:
 ```bash
 cd backend
 pnpm db:generate
-pnpm db:push:local
 pnpm db:migrate:local
 pnpm db:migrate
 pnpm db:studio
@@ -95,7 +97,7 @@ pnpm db:studio
 
 #### Initial Data (Seed Migration)
 
-The project includes a custom seed migration that populates initial auth providers:
+The project includes custom seed migrations that populate:
 
 - **Anonymous provider** (active by default)
 - **Twitch provider** (inactive, requires configuration via admin UI)
@@ -103,13 +105,13 @@ The project includes a custom seed migration that populates initial auth provide
 This migration runs automatically when you first apply migrations:
 
 ```bash
-pnpm db:migrate:local  # For local development
-pnpm db:migrate        # For production
+pnpm --filter backend db:migrate:local  # For local development
+pnpm --filter backend db:migrate        # For production
 ```
 
 The migration is **idempotent** and safe to re-run multiple times.
 
-**Note:** Twitch provider requires valid credentials to be configured. Update the provider in the admin UI (`/admin/auth-providers`) or directly in the database using Drizzle Studio.
+**Note:** OAuth clients are not pre-seeded. Create third-party OAuth clients through admin endpoint `POST /admin/oauth-clients` (or Passport UI `/admin/oauth-clients`).
 
 ## API Endpoints
 
@@ -141,6 +143,8 @@ Creates an anonymous user and session. Sets `session_token` cookie.
 }
 ```
 
+_Note: `isAnonymous` is computed based on whether the user has linked OAuth accounts._
+
 ---
 
 ### Twitch OAuth
@@ -158,6 +162,7 @@ Redirects to Twitch authorization page with PKCE.
 | Name | Type | Description |
 |------|------|-------------|
 | `link` | string | Set to `"true"` to link Twitch to existing authenticated user |
+| `redirect` | string | Optional relative `/api/oauth/authorize?...` path restored after frontend callback |
 
 #### Callback
 
@@ -167,21 +172,31 @@ GET /auth/twitch/callback
 
 Handles OAuth callback from Twitch. Creates user/session or links account.
 
-**Response:**
+On success, this endpoint responds with a redirect to frontend callback page:
 
-```json
-{
-  "userId": "uuid",
-  "isAnonymous": false,
-  "linked": false,
-  "twitchUser": {
-    "id": "12345",
-    "login": "username",
-    "displayName": "Username",
-    "profileImageUrl": "https://..."
-  }
-}
+- `${FRONTEND_URL}/auth/callback`
+- If `redirect` was provided to `GET /auth/twitch`, it is forwarded as query parameter.
+- In login mode, a new `session_token` cookie is set before redirect.
+
+Error responses are JSON (`4xx`/`5xx`).
+
+---
+
+### Login Bridge for OAuth Authorization Flow
+
+```text
+GET /auth/login
 ```
+
+Redirects browser users to Passport frontend login page while preserving a safe OAuth authorize return path.
+
+**Query Parameters:**
+
+| Name | Type | Required | Description |
+|------|------|----------|-------------|
+| `redirect` | string | Yes | Relative `/oauth/authorize?...` path to resume OAuth flow after login |
+
+If `redirect` is invalid, returns `400 invalid_request`.
 
 ---
 
@@ -189,7 +204,7 @@ Handles OAuth callback from Twitch. Creates user/session or links account.
 
 #### Validate Session
 
-```
+```text
 GET /auth/session
 ```
 
@@ -199,11 +214,14 @@ Returns current user info from session cookie or `Authorization: Bearer <token>`
 
 ```json
 {
-  "userId": "uuid",
-  "isAnonymous": false,
-  "expiresAt": "2026-03-01T00:00:00.000Z"
+  "id": "uuid",
+  "role": "user",
+  "nickname": "brisk-otter-4821",
+  "twitchUser": { ... }
 }
 ```
+
+_Note: User's anonymous status is determined by checking if they have any linked OAuth accounts._
 
 #### Logout
 
@@ -223,6 +241,148 @@ Invalidates current session and clears cookie.
 
 ---
 
+### Admin Endpoints
+
+All admin endpoints require authenticated session and `admin` role.
+
+#### Authentication Providers
+
+```text
+GET /admin/auth-providers
+```
+
+Returns available auth providers with active flags.
+
+```text
+PATCH /admin/auth-providers/:id
+```
+
+Body:
+
+```json
+{
+  "isActive": true
+}
+```
+
+#### OAuth Clients (Third-Party Apps)
+
+```text
+GET /admin/oauth-clients
+```
+
+Returns registered OAuth clients.
+
+```text
+POST /admin/oauth-clients
+Content-Type: application/json
+```
+
+Body:
+
+```json
+{
+  "id": "test-app-local",
+  "name": "Test App (Local)",
+  "redirectUris": [
+    "http://localhost:1488/api/auth/callback"
+  ]
+}
+```
+
+`clientSecret` is generated by Passport and cannot be provided manually.
+
+Response (`201`):
+
+```json
+{
+  "client": {
+    "id": "test-app-local",
+    "name": "Test App (Local)",
+    "redirectUris": [
+      "http://localhost:1488/api/auth/callback"
+    ],
+    "createdAt": "2026-02-08T12:00:00.000Z",
+    "updatedAt": "2026-02-08T12:00:00.000Z"
+  },
+  "clientSecret": "generated_secret_value"
+}
+```
+
+`clientSecret` is returned once in this response and is not recoverable later.
+
+```text
+POST /admin/oauth-clients/:id/rotate-secret
+```
+
+Generates a brand-new `client_secret`, stores only its hash, and returns plaintext secret **once** in response.
+
+Response (`200`):
+
+```json
+{
+  "clientId": "test-app-local",
+  "clientSecret": "generated_secret_value",
+  "updatedAt": "2026-02-08T12:05:00.000Z"
+}
+```
+
+```text
+DELETE /admin/oauth-clients/:id
+```
+
+Deletes registered OAuth client.
+
+Response (`200`):
+
+```json
+{
+  "success": true,
+  "clientId": "test-app-local"
+}
+```
+
+#### Users
+
+```text
+GET /admin/users
+```
+
+Returns up to 10 users ordered by newest first (`createdAt DESC`, then `id DESC`).
+
+Optional query:
+
+- `q` - case-insensitive nickname search by partial match
+
+```text
+GET /admin/users/:userId
+```
+
+Returns user details and linked providers (without access/refresh tokens or other secrets).
+
+```text
+DELETE /admin/users/:userId
+```
+
+Deletes a non-admin user and cascades related auth records (sessions, OAuth links, and tokens).
+
+Response (`200`):
+
+```json
+{
+  "success": true,
+  "userId": "user-123"
+}
+```
+
+Errors:
+
+- `400` - invalid user ID
+- `404` - user not found
+- `409` - admin users cannot be deleted
+
+---
+
 ### OAuth2 Authorization Server
 
 For external services using "Login with Passport".
@@ -232,6 +392,13 @@ For external services using "Login with Passport".
 ```
 GET /oauth/authorize
 ```
+
+Unauthenticated behavior:
+
+- API clients requesting JSON (`Accept: application/json`) receive:
+  - `401 { error: "login_required", login_url }`
+- Browser navigation requests (`Accept: text/html`) receive:
+  - `302` redirect to `login_url`
 
 **Query Parameters:**
 
@@ -272,6 +439,47 @@ Content-Type: application/x-www-form-urlencoded
 | `client_id` | string | Client ID |
 | `client_secret` | string | Client secret |
 
+#### UserInfo Endpoint
+
+```
+GET /oauth/userinfo
+Authorization: Bearer <access_token>
+```
+
+Returns OAuth subject info for the access token owner.
+
+```json
+{
+  "sub": "uuid",
+  "nickname": "brisk-otter-4821",
+  "is_anonymous": false,
+  "created_at": "2026-03-01T00:00:00.000Z"
+}
+```
+
+#### Revoke Endpoint
+
+```
+POST /oauth/revoke
+Content-Type: application/x-www-form-urlencoded
+```
+
+Body:
+
+| Name | Type | Description |
+|------|------|-------------|
+| `token` | string | Access token to revoke |
+
+Response (`200`):
+
+```json
+{
+  "success": true
+}
+```
+
+Per RFC 7009 behavior, the endpoint still returns success when token is missing/unknown.
+
 ## OAuth Flow Example
 
 ### 1. Anonymous → Twitch Linking
@@ -297,7 +505,7 @@ http://localhost:8787/auth/twitch
 From the monorepo root:
 
 ```bash
-pnpm deploy
+pnpm --filter backend deploy
 ```
 
 Or from the backend directory:
@@ -312,9 +520,13 @@ Configure production secrets in Cloudflare dashboard or via:
 ```bash
 wrangler secret put TWITCH_CLIENT_ID
 wrangler secret put TWITCH_CLIENT_SECRET
-wrangler secret put TWITCH_REDIRECT_URI
 wrangler secret put SESSION_SECRET
 ```
+
+Set non-secret runtime vars in `wrangler.jsonc`:
+
+- `TWITCH_REDIRECT_URI`
+- `FRONTEND_URL`
 
 ## Testing
 
