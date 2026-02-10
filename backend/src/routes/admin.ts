@@ -38,15 +38,11 @@ function parseRedirectUris(rawValue: string): string[] {
 }
 
 function isValidRedirectUri(uri: string): boolean {
-  let parsedUrl: URL | null = null
+  let parsedUrl: URL | undefined = undefined
 
   try {
     parsedUrl = new URL(uri)
   } catch {
-    return false
-  }
-
-  if (parsedUrl === null) {
     return false
   }
 

@@ -24,14 +24,7 @@ function requireAuth(): MiddlewareHandler<AppContext> {
 
     const session = await db.query.sessions.findFirst({
       where: { tokenHash },
-
-      with: {
-        user: {
-          with: {
-            oauthAccounts: true,
-          },
-        },
-      },
+      with: { user: true },
     })
 
     if (!session || session.expiresAt < new Date()) {

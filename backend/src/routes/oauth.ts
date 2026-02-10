@@ -92,9 +92,17 @@ async function validateClient(
     return { valid: false, error: 'invalid_client' }
   }
 
-  // Parse redirect URIs and validate
+  // Parse redirect URIs and validate with safe JSON parsing
+  let parsedUris: unknown = undefined
+  
+  try {
+    parsedUris = JSON.parse(client.redirectUris)
+  } catch {
+    return { valid: false, error: 'server_error' }
+  }
+  
   const redirectUrisSchema = v.array(v.string())
-  const parseResult = v.safeParse(redirectUrisSchema, JSON.parse(client.redirectUris))
+  const parseResult = v.safeParse(redirectUrisSchema, parsedUris)
 
   if (!parseResult.success) {
     return { valid: false, error: 'server_error' }

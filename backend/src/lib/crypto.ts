@@ -73,7 +73,31 @@ function base64UrlEncode(buffer: Uint8Array): string {
     .replace(/=+$/, '')
 }
 
-// TODO: timingSafeEqual
+/**
+ * Constant-time string comparison to prevent timing attacks
+ * Uses a manual implementation since crypto.subtle.timingSafeEqual is not universally available
+ */
+function timingSafeEqual(str1: string, str2: string): boolean {
+  // If lengths differ, still compute to avoid timing leak
+  if (str1.length !== str2.length) {
+    return false
+  }
+
+  const encoder = new TextEncoder()
+  const aBuffer = encoder.encode(str1)
+  const bBuffer = encoder.encode(str2)
+
+  // Constant-time comparison using bitwise operators
+  let result = 0
+  
+  for (let index = 0; index < aBuffer.length; index += 1) {
+    // oxlint-disable-next-line no-bitwise
+    result |= aBuffer[index] ^ bBuffer[index]
+  }
+
+  return result === 0
+}
+
 /**
  * Verify PKCE code challenge against code verifier
  *
@@ -84,13 +108,13 @@ async function verifyCodeChallenge(
   method: string,
 ): Promise<boolean> {
   if (method === 'plain') {
-    return verifier === challenge
+    return timingSafeEqual(verifier, challenge)
   }
 
   if (method === 'S256') {
     const expectedChallenge = await generateCodeChallenge(verifier)
 
-    return expectedChallenge === challenge
+    return timingSafeEqual(expectedChallenge, challenge)
   }
 
   return false

@@ -23,15 +23,11 @@ const auth = new Hono<AppContext>()
 
 function getSafeOAuthRedirectPath(redirectParam: string, frontendUrl: string): string | null {
   const localOrigin = 'http://localhost'
-  let parsedRedirect: URL | null = null
+  let parsedRedirect: URL | undefined = undefined
 
   try {
     parsedRedirect = new URL(redirectParam, localOrigin)
   } catch {
-    return null
-  }
-
-  if (parsedRedirect === null) {
     return null
   }
 
@@ -254,13 +250,10 @@ auth.get('/twitch/callback', async (context) => {
       tokenExpiresAt: new Date(Date.now() + tokens.expires_in * 1000),
     }
 
-    let userId = ''
-
     if (linkMode && currentUserId !== null) {
       // Link mode: attach Twitch to existing user
       try {
         await handleOAuthLink(db, currentUserId, accountData)
-        userId = currentUserId
       } catch (error) {
         if (error instanceof AccountLinkError && error.code === 'ACCOUNT_ALREADY_LINKED') {
           return context.json({ error: 'This Twitch account is already linked to another user' }, 409)
@@ -269,7 +262,7 @@ auth.get('/twitch/callback', async (context) => {
       }
     } else {
       // Login mode: create or login user
-      userId = await handleOAuthLogin(db, accountData)
+      const userId = await handleOAuthLogin(db, accountData)
 
       // Create session
       const { sessionToken } = await createSession(db, userId)
