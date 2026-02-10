@@ -19,15 +19,13 @@ function createTestApp() {
   app.use(
     '*',
     cors({
-      origin: ['http://localhost:3000', 'http://localhost:5173'],
+      origin: ['http://localhost:1487'],
       credentials: true,
     }),
   )
 
   // Health check
   app.get('/', (context) => context.json({
-      name: 'passport',
-      version: '0.0.1',
       status: 'ok',
     }))
 
@@ -59,8 +57,6 @@ describe('App entry point', () => {
       const json = await res.json()
 
       expect(res.status).toBe(200)
-      expect(json).toHaveProperty('name', 'passport')
-      expect(json).toHaveProperty('version', '0.0.1')
       expect(json).toHaveProperty('status', 'ok')
     })
   })
@@ -90,11 +86,11 @@ describe('App entry point', () => {
       const app = createTestApp()
       const res = await app.request('/', {
         headers: {
-          Origin: 'http://localhost:3000',
+          Origin: 'http://localhost:1487',
         },
       })
 
-      expect(res.headers.get('Access-Control-Allow-Origin')).toBe('http://localhost:3000')
+      expect(res.headers.get('Access-Control-Allow-Origin')).toBe('http://localhost:1487')
       expect(res.headers.get('Access-Control-Allow-Credentials')).toBe('true')
     })
 
@@ -103,13 +99,13 @@ describe('App entry point', () => {
       const res = await app.request('/', {
         method: 'OPTIONS',
         headers: {
-          Origin: 'http://localhost:3000',
+          Origin: 'http://localhost:1487',
           'Access-Control-Request-Method': 'POST',
         },
       })
 
       expect(res.status).toBe(204)
-      expect(res.headers.get('Access-Control-Allow-Origin')).toBe('http://localhost:3000')
+      expect(res.headers.get('Access-Control-Allow-Origin')).toBe('http://localhost:1487')
     })
   })
 
