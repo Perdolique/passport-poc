@@ -1,7 +1,11 @@
 import type { Database } from '../db/client'
 import { users } from '../db/schema'
+import { customAlphabet } from 'nanoid'
 
 const MAX_NICKNAME_GENERATION_ATTEMPTS = 10
+const NICKNAME_SUFFIX_ALPHABET = '0123456789abcdefghijklmnopqrstuvwxyz'
+const NICKNAME_SUFFIX_LENGTH = 5
+const generateNicknameSuffix = customAlphabet(NICKNAME_SUFFIX_ALPHABET, NICKNAME_SUFFIX_LENGTH)
 
 const ADJECTIVES = [
   'brisk',
@@ -54,7 +58,7 @@ function getRandomIndex(maxExclusive: number): number {
 function generateNicknameCandidate(): string {
   const adjective = ADJECTIVES[getRandomIndex(ADJECTIVES.length)]
   const noun = NOUNS[getRandomIndex(NOUNS.length)]
-  const suffix = String(getRandomIndex(10_000)).padStart(4, '0')
+  const suffix = generateNicknameSuffix()
 
   return `${adjective}-${noun}-${suffix}`
 }
