@@ -1,9 +1,9 @@
 import type { Database } from '../db/client'
 import { users } from '../db/schema'
-import { customAlphabet } from 'nanoid'
+import { customAlphabet, lowercase, numbers } from 'nanoid'
 
 const MAX_NICKNAME_GENERATION_ATTEMPTS = 10
-const NICKNAME_SUFFIX_ALPHABET = '0123456789abcdefghijklmnopqrstuvwxyz'
+const NICKNAME_SUFFIX_ALPHABET = numbers + lowercase
 const NICKNAME_SUFFIX_LENGTH = 5
 const generateNicknameSuffix = customAlphabet(NICKNAME_SUFFIX_ALPHABET, NICKNAME_SUFFIX_LENGTH)
 
