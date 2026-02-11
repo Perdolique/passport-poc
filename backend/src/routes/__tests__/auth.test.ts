@@ -86,7 +86,7 @@ describe('POST /auth/anonymous', () => {
     }
 
     expect(typeof userInsertPayload.nickname).toBe('string')
-    expect(userInsertPayload.nickname).toMatch(/^[a-z]+-[a-z]+-\d{4}$/)
+    expect(userInsertPayload.nickname).toMatch(/^[a-z]+-[a-z]+-[a-z0-9]{5}$/)
   })
 
   it('should create anonymous user and return session info', async () => {

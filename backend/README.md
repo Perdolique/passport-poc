@@ -216,7 +216,7 @@ Returns current user info from session cookie or `Authorization: Bearer <token>`
 {
   "id": "uuid",
   "role": "user",
-  "nickname": "brisk-otter-4821",
+  "nickname": "brisk-otter-a7k2m",
   "twitchUser": { ... }
 }
 ```
@@ -451,7 +451,7 @@ Returns OAuth subject info for the access token owner.
 ```json
 {
   "sub": "uuid",
-  "nickname": "brisk-otter-4821",
+  "nickname": "brisk-otter-a7k2m",
   "is_anonymous": false,
   "created_at": "2026-03-01T00:00:00.000Z"
 }

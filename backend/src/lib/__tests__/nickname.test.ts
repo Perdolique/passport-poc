@@ -17,7 +17,7 @@ describe('nickname candidate generation', () => {
   it('should generate readable nickname in expected format', () => {
     const nickname = generateNicknameCandidate()
 
-    expect(nickname).toMatch(/^[a-z]+-[a-z]+-\d{4}$/)
+    expect(nickname).toMatch(/^[a-z]+-[a-z]+-[a-z0-9]{5}$/)
   })
 })
 
@@ -30,7 +30,7 @@ describe('nickname insertion with retries', () => {
 
     const nickname = await insertUserWithGeneratedNickname(db as never, 'user-1')
 
-    expect(nickname).toMatch(/^[a-z]+-[a-z]+-\d{4}$/)
+    expect(nickname).toMatch(/^[a-z]+-[a-z]+-[a-z0-9]{5}$/)
     expect(valuesSpy).toHaveBeenCalledTimes(2)
   })
 
