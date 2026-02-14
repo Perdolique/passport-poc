@@ -9,6 +9,8 @@ declare namespace Cloudflare {
 		DB: D1Database;
 		TWITCH_REDIRECT_URI: "http://localhost:8787/auth/twitch/callback";
 		FRONTEND_URL: "http://localhost:1487";
+		CORS_ALLOWED_ORIGINS: string;
+		SECURITY_STRICT_OAUTH21: string;
 		TWITCH_CLIENT_ID: string;
 		TWITCH_CLIENT_SECRET: string;
 		SESSION_SECRET: string;

@@ -69,6 +69,14 @@ OAuth clients are managed dynamically via admin API/UI (`/admin/oauth-clients`) 
 - Legacy rows are backfilled deterministically during migration as `legacy-<user_id_without_dashes>`.
 - `users.is_anonymous` column was removed. Anonymous status is derived by checking linked `oauth_accounts`.
 
+## Security Schema Notes
+
+- `oauth_accounts` stores provider profile snapshot fields (`provider_login`, `provider_display_name`, `provider_profile_image_url`) and does not store provider access/refresh tokens.
+- `oauth_accounts.provider_id` foreign key uses `ON DELETE CASCADE` and has `UNIQUE (user_id, provider_id)` plus `oauth_accounts_user_id_idx`.
+- `refresh_tokens` includes rotation metadata: `family_id`, `rotated_from_id`, `revoked_at`.
+- `refresh_tokens_family_id_idx` and `refresh_tokens_expires_at_idx` support family operations and cleanup scans.
+- CHECK constraints enforce enum-like values for `users.role`, `auth_providers.type`, and `auth_providers.id`.
+
 ## References
 
 - [references/schema.md](references/schema.md) - Project schema documentation

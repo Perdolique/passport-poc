@@ -6,7 +6,7 @@ import {
   clearTokenCookies,
   setAccessTokenCookie,
   setRefreshTokenCookie,
-} from '../../utils/oauth'
+} from '#server/utils/oauth'
 
 interface UserInfoPayload {
   sub: string;

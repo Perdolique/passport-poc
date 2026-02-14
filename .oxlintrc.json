@@ -15,6 +15,8 @@
       "files": ["backend/**/*.ts"],
 
       "rules": {
+        "import/no-relative-parent-imports": "off",
+
         "import/no-namespace": ["error", {
           "ignore": [
             "schema",
@@ -56,6 +58,7 @@
       "files": ["**/__tests__/**/*.test.ts"],
 
       "rules": {
+        "vitest/prefer-expect-type-of": "off",
         "eslint/max-lines": "off",
         "typescript/no-explicit-any": "off",
         "no-console": "off",

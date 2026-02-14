@@ -54,8 +54,9 @@ Authentication microservice built with Cloudflare Workers.
 - 🔐 Anonymous authentication
 - 🎮 Twitch OAuth with PKCE support
 - 🔗 Account linking
-- 🍪 Secure session management
-- 📦 OAuth2 Authorization Server
+- 🍪 Host-only secure session cookies (`__Host-*`) with migration fallback
+- 📦 OAuth2.1-oriented Authorization Server (strict mode via feature flag)
+- 🔁 Refresh token rotation with reuse-detection
 - 🏷️ Auto-generated user nicknames
 - 👑 Admin panel for authentication provider, OAuth client, and user management (including user deletion)
 
@@ -145,7 +146,18 @@ TWITCH_CLIENT_SECRET=your_twitch_client_secret
 SESSION_SECRET=generate_a_random_32_char_string_here
 ```
 
-See backend and frontend README files for additional configuration options.
+Backend non-secret runtime variables are configured in `backend/wrangler.jsonc`:
+
+```jsonc
+"vars": {
+  "TWITCH_REDIRECT_URI": "http://localhost:8787/auth/twitch/callback",
+  "FRONTEND_URL": "http://localhost:1487",
+  "CORS_ALLOWED_ORIGINS": "",
+  "SECURITY_STRICT_OAUTH21": "false"
+}
+```
+
+See `backend/README.md` and `frontend/README.md` for full configuration details.
 
 ## License
 

@@ -21,6 +21,20 @@ import { AccountLinkError } from '../lib/account-link-error'
 
 const auth = new Hono<AppContext>()
 
+function hasControlCharacters(value: string): boolean {
+  for (const char of value) {
+    const codePoint = char.codePointAt(0) ?? 0
+    const isAsciiControl = codePoint >= 0 && codePoint <= 31
+    const isDeleteChar = codePoint === 127
+
+    if (isAsciiControl || isDeleteChar) {
+      return true
+    }
+  }
+
+  return false
+}
+
 function getSafeOAuthRedirectPath(redirectParam: string, frontendUrl: string): string | null {
   const localOrigin = 'http://localhost'
   let parsedRedirect: URL | undefined = undefined
@@ -54,6 +68,47 @@ function getSafeOAuthRedirectPath(redirectParam: string, frontendUrl: string): s
   frontendAuthorizeUrl.search = parsedRedirect.search
 
   return frontendAuthorizeUrl.pathname + frontendAuthorizeUrl.search
+}
+
+function getSafeFrontendRedirectPath(redirectParam: string): string | null {
+  const hasControlChars = hasControlCharacters(redirectParam)
+
+  if (hasControlChars) {
+    return null
+  }
+
+  const startsWithProtocolRelative = redirectParam.startsWith('//')
+
+  if (startsWithProtocolRelative) {
+    return null
+  }
+
+  const hasScheme = /^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(redirectParam)
+
+  if (hasScheme) {
+    return null
+  }
+
+  const localOrigin = 'http://localhost'
+  let parsedRedirect: URL | undefined = undefined
+
+  try {
+    parsedRedirect = new URL(redirectParam, localOrigin)
+  } catch {
+    return null
+  }
+
+  if (parsedRedirect.origin !== localOrigin) {
+    return null
+  }
+
+  const isPathAbsolute = parsedRedirect.pathname.startsWith('/')
+
+  if (!isPathAbsolute) {
+    return null
+  }
+
+  return parsedRedirect.pathname + parsedRedirect.search + parsedRedirect.hash
 }
 
 /**
@@ -136,6 +191,17 @@ auth.get('/twitch', async (context) => {
 
   const linkMode = context.req.query('link') === 'true'
   const redirectParam = context.req.query('redirect')
+  let safeRedirectPath: string | null = null
+
+  if (redirectParam !== undefined && redirectParam !== null && redirectParam !== '') {
+    const parsedRedirect = getSafeFrontendRedirectPath(redirectParam)
+
+    if (parsedRedirect === null) {
+      return context.json({ error: 'invalid_request', description: 'Invalid redirect parameter' }, 400)
+    }
+
+    safeRedirectPath = parsedRedirect
+  }
 
   // Generate PKCE values
   const state = generateRandomString(32)
@@ -147,7 +213,7 @@ auth.get('/twitch', async (context) => {
     state,
     verifier: codeVerifier,
     linkMode,
-    redirect: redirectParam ?? undefined,
+    redirect: safeRedirectPath ?? undefined,
   })
 
   // Build authorization URL
@@ -244,10 +310,10 @@ auth.get('/twitch/callback', async (context) => {
     // Prepare OAuth account data
     const accountData = {
       providerId: 'twitch' as const,
+      providerDisplayName: twitchUser.display_name,
+      providerLogin: twitchUser.login,
+      providerProfileImageUrl: twitchUser.profile_image_url,
       providerUserId: twitchUser.id,
-      accessToken: tokens.access_token,
-      refreshToken: tokens.refresh_token,
-      tokenExpiresAt: new Date(Date.now() + tokens.expires_in * 1000),
     }
 
     if (linkMode && currentUserId !== null) {
@@ -312,26 +378,28 @@ auth.get('/session', async (context) => {
   }
 
   // Get Twitch account if linked
-  const twitchAccount = session.user?.oauthAccounts?.[0]
+  const twitchAccount = session.user?.oauthAccounts?.find((account) => account.providerId === 'twitch')
   let twitchUser = null
 
   if (twitchAccount !== undefined && twitchAccount !== null) {
-    try {
-      const twitchUserData = await getTwitchUser({
-        accessToken: twitchAccount.accessToken,
-        clientId: context.env.TWITCH_CLIENT_ID,
-      })
+    const login = twitchAccount.providerLogin
+    const displayName = twitchAccount.providerDisplayName
+    const profileImageUrl = twitchAccount.providerProfileImageUrl
+    const hasSnapshot =
+      login !== null &&
+      login !== undefined &&
+      displayName !== null &&
+      displayName !== undefined &&
+      profileImageUrl !== null &&
+      profileImageUrl !== undefined
 
+    if (hasSnapshot) {
       twitchUser = {
-        id: twitchUserData.id,
-        login: twitchUserData.login,
-        displayName: twitchUserData.display_name,
-        profileImageUrl: twitchUserData.profile_image_url,
+        id: twitchAccount.providerUserId,
+        login,
+        displayName,
+        profileImageUrl,
       }
-    } catch (error) {
-      // oxlint-disable-next-line no-console
-      console.error('Failed to fetch Twitch user:', error)
-      // Continue without Twitch user data
     }
   }
 

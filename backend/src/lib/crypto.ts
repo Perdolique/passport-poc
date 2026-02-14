@@ -78,24 +78,31 @@ function base64UrlEncode(buffer: Uint8Array): string {
  * Uses a manual implementation since crypto.subtle.timingSafeEqual is not universally available
  */
 function timingSafeEqual(str1: string, str2: string): boolean {
-  // If lengths differ, still compute to avoid timing leak
-  if (str1.length !== str2.length) {
-    return false
-  }
-
   const encoder = new TextEncoder()
   const aBuffer = encoder.encode(str1)
   const bBuffer = encoder.encode(str2)
+  const maxLength = Math.max(aBuffer.length, bBuffer.length)
 
-  // Constant-time comparison using bitwise operators
-  let result = 0
+  // Constant-time comparison with arithmetic to avoid early exits
+  let result = Math.abs(aBuffer.length - bBuffer.length)
   
-  for (let index = 0; index < aBuffer.length; index += 1) {
-    // oxlint-disable-next-line no-bitwise
-    result |= aBuffer[index] ^ bBuffer[index]
+  for (let index = 0; index < maxLength; index += 1) {
+    const aByte = index < aBuffer.length ? aBuffer[index] : 0
+    const bByte = index < bBuffer.length ? bBuffer[index] : 0
+
+    result += Math.abs(aByte - bByte)
   }
 
   return result === 0
+}
+
+/**
+ * Verify plaintext input against a stored SHA-256 hash
+ */
+async function verifyHash(input: string, expectedHash: string): Promise<boolean> {
+  const inputHash = await hashString(input)
+
+  return timingSafeEqual(inputHash, expectedHash)
 }
 
 /**
@@ -107,10 +114,6 @@ async function verifyCodeChallenge(
   challenge: string,
   method: string,
 ): Promise<boolean> {
-  if (method === 'plain') {
-    return timingSafeEqual(verifier, challenge)
-  }
-
   if (method === 'S256') {
     const expectedChallenge = await generateCodeChallenge(verifier)
 
@@ -135,6 +138,7 @@ export {
   generateRandomString,
   generateId,
   hashString,
+  verifyHash,
   generateCodeVerifier,
   generateCodeChallenge,
   verifyCodeChallenge,

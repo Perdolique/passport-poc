@@ -2,9 +2,7 @@ import { getCookie } from 'hono/cookie'
 import type { MiddlewareHandler } from 'hono'
 import type { AppContext } from '../types'
 import { hashString } from '../lib/crypto'
-
-// Cookie name for session
-const SESSION_COOKIE = 'session_token'
+import { SESSION_COOKIE, LEGACY_SESSION_COOKIE } from '../lib/cookies'
 
 /**
  * Middleware to require authentication.
@@ -14,7 +12,8 @@ const SESSION_COOKIE = 'session_token'
 function requireAuth(): MiddlewareHandler<AppContext> {
   return async (context, next) => {
     const db = context.get('db')
-    const sessionToken = getCookie(context, SESSION_COOKIE)
+    const primarySessionToken = getCookie(context, SESSION_COOKIE)
+    const sessionToken = primarySessionToken ?? getCookie(context, LEGACY_SESSION_COOKIE)
 
     if (sessionToken === undefined || sessionToken === null) {
       return context.json({ error: 'Authentication required' }, 401)

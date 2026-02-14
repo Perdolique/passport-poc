@@ -124,11 +124,11 @@ describe(verifyCodeChallenge, () => {
     expect(result).toBeFalsy()
   })
 
-  it('should return true for valid plain challenge', async () => {
+  it('should return false for valid plain challenge', async () => {
     const verifier = 'test-verifier-plain'
 
     const result = await verifyCodeChallenge(verifier, verifier, 'plain')
-    expect(result).toBeTruthy()
+    expect(result).toBeFalsy()
   })
 
   it('should return false for invalid plain challenge', async () => {

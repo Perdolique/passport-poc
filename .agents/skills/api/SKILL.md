@@ -26,7 +26,7 @@ description: API endpoints reference for the "passport" service. Use when workin
 - Creates anonymous user and session.
 - Requires provider `anonymous` to be active.
 - Response: `{ userId, isAnonymous: true, expiresAt }`.
-- Side effects: sets `session_token` cookie.
+- Side effects: sets `__Host-session_token` cookie (legacy read fallback is supported during migration).
 - Errors:
   - `403 { error: "Anonymous authentication is disabled" }`
   - `500 { error: "Failed to generate nickname" }`
@@ -36,7 +36,7 @@ description: API endpoints reference for the "passport" service. Use when workin
 - Initiates Twitch OAuth flow (PKCE).
 - Query params:
   - `link` (optional) - set to `"true"` to link Twitch to current session instead of login/register.
-  - `redirect` (optional) - forwarded to frontend callback after success.
+  - `redirect` (optional) - safe relative frontend path forwarded to frontend callback after success.
 - Success: `302` redirect to Twitch authorization URL.
 - Side effects: sets short-lived OAuth state/verifier cookies.
 - Errors:
@@ -47,7 +47,7 @@ description: API endpoints reference for the "passport" service. Use when workin
 - Handles Twitch OAuth callback.
 - Query params: `code` and `state` (required), `error` and `error_description` (optional).
 - Modes:
-  - Login/register mode (default): logs in or creates user, then sets `session_token` cookie.
+  - Login/register mode (default): logs in or creates user, then sets `__Host-session_token` cookie.
   - Link mode (`link=true` from `/auth/twitch`): links Twitch account to currently authenticated user.
 - Success: `302` redirect to `${FRONTEND_URL}/auth/callback` (includes `?redirect=...` when provided).
 - Errors:
@@ -63,6 +63,7 @@ description: API endpoints reference for the "passport" service. Use when workin
   - Response:
     - `{ id, role, nickname, twitchUser }`
     - `twitchUser` is either `null` or `{ id, login, displayName, profileImageUrl }`
+    - `twitchUser` is built from local provider snapshot fields (no runtime Twitch API call)
   - Errors:
     - `401 { error: "No session token provided" }`
     - `401 { error: "Invalid or expired session" }`
@@ -70,13 +71,13 @@ description: API endpoints reference for the "passport" service. Use when workin
 
 - **POST** `/auth/logout` - Logout and invalidate session
   - Auth: optional (reads cookie or Bearer token if present)
-  - Side effects: clears `session_token` cookie and deletes session when token exists
+  - Side effects: clears `__Host-session_token` cookie and deletes session when token exists
   - Response: `{ success: true }`
 
 ## Admin
 
 All admin endpoints use middleware `requireAuth()` then `requireAdmin()`.
-Authentication for admin routes currently relies on `session_token` cookie.
+Authentication for admin routes currently relies on session cookie auth (`__Host-session_token` with legacy fallback).
 
 - **GET** `/admin/auth-providers` - Get list of authentication providers
   - Auth: required (admin only)
@@ -149,7 +150,9 @@ Authentication for admin routes currently relies on `session_token` cookie.
 - **GET** `/oauth/authorize`
   - Query params:
     - required: `response_type=code`, `client_id`, `redirect_uri`
-    - optional: `state`, `scope`, `code_challenge`, `code_challenge_method` (`S256` or `plain`)
+    - optional (compat mode): `state`, `scope`, `code_challenge`, `code_challenge_method`
+    - strict mode (`SECURITY_STRICT_OAUTH21=true`) requires: `state`, `code_challenge`, `code_challenge_method=S256`
+    - `plain` PKCE is rejected
   - Client/redirect URI are validated against registered OAuth clients.
   - If unauthenticated and browser navigation (`Accept: text/html`): redirects (`302`) to `/auth/login`.
   - If unauthenticated and `Accept: application/json`: returns `401 { error: "login_required", login_url }`
@@ -165,11 +168,13 @@ Authentication for admin routes currently relies on `session_token` cookie.
   - Supported `grant_type`:
     - `authorization_code`:
       - required: `code`, `redirect_uri`
-      - optional: `code_verifier` (required when original auth request used PKCE)
+      - required: `code_verifier` when strict mode is enabled or original auth request used PKCE
       - response: `{ access_token, token_type: "Bearer", expires_in, refresh_token, scope }`
     - `refresh_token`:
       - required: `refresh_token`
-      - response: `{ access_token, token_type: "Bearer", expires_in, scope }`
+      - response: `{ access_token, token_type: "Bearer", expires_in, refresh_token, scope }`
+      - refresh token is rotated on every successful refresh
+      - reused revoked refresh token invalidates token family
   - Token lifetime:
     - access token: 1 hour
     - refresh token: 30 days
@@ -186,6 +191,7 @@ Authentication for admin routes currently relies on `session_token` cookie.
 
 - **POST** `/oauth/revoke`
   - Supports `application/json` and `application/x-www-form-urlencoded`.
-  - Body: `{ token }` (optional)
-  - Behavior: revokes access token when present.
+  - Requires client auth: `client_id`, `client_secret`
+  - Body supports: `{ token, token_type_hint }` (`token` optional per RFC 7009)
+  - Behavior: revokes access or refresh token in authenticated client scope.
   - Response (always): `{ success: true }`

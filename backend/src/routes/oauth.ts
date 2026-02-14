@@ -1,6 +1,6 @@
 // oxlint-disable complexity, max-lines
 import { Hono, type Context } from 'hono'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { getCookie } from 'hono/cookie'
 import * as v from 'valibot'
 import type { AppContext } from '../types'
@@ -11,15 +11,14 @@ import {
   generateRandomString,
   hashString,
   verifyCodeChallenge,
+  verifyHash,
 } from '../lib/crypto'
 
 import type { Database } from '../db/client'
+import { LEGACY_SESSION_COOKIE, SESSION_COOKIE } from '../lib/cookies'
 import { isUserAnonymous } from '../lib/user-utils'
 
 const oauth = new Hono<AppContext>()
-
-// Cookie name for session
-const SESSION_COOKIE = 'session_token'
 
 // Authorization code expiration (10 minutes)
 const AUTH_CODE_EXPIRATION_MINUTES = 10
@@ -30,12 +29,57 @@ const ACCESS_TOKEN_EXPIRATION_HOURS = 1
 // Refresh token expiration (30 days)
 const REFRESH_TOKEN_EXPIRATION_DAYS = 30
 
+const PKCE_VERIFIER_REGEX = /^[A-Za-z0-9\-._~]{43,128}$/
+const PKCE_CHALLENGE_REGEX = /^[A-Za-z0-9\-._~]{43,128}$/
+
+interface ParsedBodyResult {
+  body: Record<string, string> | null;
+  error: string | null;
+}
+
+interface RefreshFamilyScope {
+  clientId: string;
+  familyId: string;
+  userId: string;
+}
+
+function isStrictOAuth21Enabled(context: Context<AppContext>): boolean {
+  const rawValue = context.env?.SECURITY_STRICT_OAUTH21 ?? 'false'
+
+  return rawValue === 'true'
+}
+
+function isValidPkceVerifier(verifier: string): boolean {
+  return PKCE_VERIFIER_REGEX.test(verifier)
+}
+
+function isValidPkceChallenge(challenge: string): boolean {
+  return PKCE_CHALLENGE_REGEX.test(challenge)
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+function toStringBody(rawBody: Record<string, unknown>): Record<string, string> {
+  const bodyEntries: [string, string][] = []
+
+  for (const [key, value] of Object.entries(rawBody)) {
+    if (typeof value === 'string') {
+      bodyEntries.push([key, value])
+    }
+  }
+
+  return Object.fromEntries(bodyEntries)
+}
+
 /**
  * Helper to get current user from session
  */
 async function getCurrentUser(context: Context<AppContext>) {
   const db = context.get('db')
-  const sessionToken = getCookie(context, SESSION_COOKIE)
+  const primaryCookie = getCookie(context, SESSION_COOKIE)
+  const sessionToken = primaryCookie ?? getCookie(context, LEGACY_SESSION_COOKIE)
 
   if (sessionToken === undefined || sessionToken === null) {
     return null
@@ -74,6 +118,44 @@ function expectsJsonResponse(context: Context<AppContext>): boolean {
 
   // Keep compatibility with API clients that do not set Accept explicitly.
   return true
+}
+
+async function parseTokenBody(context: Context<AppContext>): Promise<ParsedBodyResult> {
+  const contentType = context.req.header('Content-Type') ?? ''
+  const isJsonBody = contentType.includes('application/json')
+
+  if (isJsonBody) {
+    try {
+      const rawBody: unknown = await context.req.json()
+
+      if (!isRecord(rawBody)) {
+        return {
+          body: null,
+          error: 'Invalid JSON body',
+        }
+      }
+
+      const body = toStringBody(rawBody)
+
+      return {
+        body,
+        error: null,
+      }
+    } catch {
+      return {
+        body: null,
+        error: 'Invalid JSON body',
+      }
+    }
+  }
+
+  const formData = await context.req.parseBody()
+  const body = toStringBody(formData)
+
+  return {
+    body,
+    error: null,
+  }
 }
 
 /**
@@ -117,6 +199,51 @@ async function validateClient(
   return { valid: true, client }
 }
 
+async function authenticateOAuthClient(
+  db: Database,
+  clientId: string,
+  clientSecret: string
+): Promise<typeof oauthClients.$inferSelect | null> {
+  const client = await db.query.oauthClients.findFirst({
+    where: { id: clientId },
+  })
+
+  if (client === undefined || client === null) {
+    return null
+  }
+
+  const isValidSecret = await verifyHash(clientSecret, client.clientSecretHash)
+
+  if (!isValidSecret) {
+    return null
+  }
+
+  return client
+}
+
+async function revokeRefreshTokenFamily(
+  db: Database,
+  scope: RefreshFamilyScope
+): Promise<void> {
+  const { familyId, clientId, userId } = scope
+  const revokedAt = new Date()
+
+  await db.update(refreshTokens).set({ revokedAt }).where(
+    and(
+      eq(refreshTokens.familyId, familyId),
+      eq(refreshTokens.clientId, clientId),
+      eq(refreshTokens.userId, userId),
+    )
+  )
+
+  await db.delete(accessTokens).where(
+    and(
+      eq(accessTokens.clientId, clientId),
+      eq(accessTokens.userId, userId),
+    )
+  )
+}
+
 /**
  * GET /oauth/authorize
  * OAuth2 Authorization endpoint
@@ -125,13 +252,14 @@ async function validateClient(
  * - response_type: must be "code"
  * - client_id: registered client ID
  * - redirect_uri: must match registered URI
- * - state: CSRF protection (recommended)
+ * - state: CSRF protection
  * - scope: requested scopes (optional)
- * - code_challenge: PKCE challenge (optional but recommended)
- * - code_challenge_method: "S256" or "plain" (required if code_challenge provided)
+ * - code_challenge: PKCE challenge
+ * - code_challenge_method: must be "S256"
  */
 oauth.get('/authorize', async (context) => {
   const db = context.get('db')
+  const strictMode = isStrictOAuth21Enabled(context)
 
   // Parse query parameters
   const responseType = context.req.query('response_type')
@@ -151,9 +279,26 @@ oauth.get('/authorize', async (context) => {
     return context.json({ error: 'invalid_request', description: 'Missing client_id or redirect_uri' }, 400)
   }
 
-  // Validate PKCE parameters
-  if (codeChallenge !== undefined && codeChallenge !== null && codeChallenge !== '' && codeChallengeMethod !== 'S256' && codeChallengeMethod !== 'plain') {
+  if (strictMode && (state === undefined || state === null || state === '')) {
+    return context.json({ error: 'invalid_request', description: 'Missing state' }, 400)
+  }
+
+  if (strictMode && (codeChallenge === undefined || codeChallenge === null || codeChallenge === '')) {
+    return context.json({ error: 'invalid_request', description: 'Missing code_challenge' }, 400)
+  }
+
+  if (codeChallengeMethod !== undefined && codeChallengeMethod !== null && codeChallengeMethod !== '' && codeChallengeMethod !== 'S256') {
     return context.json({ error: 'invalid_request', description: 'Invalid code_challenge_method' }, 400)
+  }
+
+  const hasCodeChallenge = codeChallenge !== undefined && codeChallenge !== null && codeChallenge !== ''
+
+  if (hasCodeChallenge && codeChallengeMethod !== 'S256') {
+    return context.json({ error: 'invalid_request', description: 'Missing code_challenge_method' }, 400)
+  }
+
+  if (hasCodeChallenge && !isValidPkceChallenge(codeChallenge)) {
+    return context.json({ error: 'invalid_request', description: 'Invalid code_challenge format' }, 400)
   }
 
   // Validate client and redirect URI
@@ -215,38 +360,18 @@ oauth.get('/authorize', async (context) => {
 
 /**
  * POST /oauth/token
- * OAuth2 Token endpoint - exchange authorization code for access token
- *
- * Body params (application/x-www-form-urlencoded):
- * - grant_type: must be "authorization_code"
- * - code: authorization code from /authorize
- * - redirect_uri: must match the one used in /authorize
- * - client_id: client identifier
- * - client_secret: client secret
- * - code_verifier: PKCE verifier (required if code_challenge was used)
- *
- * For grant_type=refresh_token:
- * - grant_type: must be "refresh_token"
- * - refresh_token: the refresh token
- * - client_id: client identifier
- * - client_secret: client secret
+ * OAuth2 Token endpoint
  */
 oauth.post('/token', async (context) => {
   const db = context.get('db')
+  const strictMode = isStrictOAuth21Enabled(context)
+  const parsedBody = await parseTokenBody(context)
 
-  // Parse body (support both JSON and form-urlencoded)
-  let body: Record<string, string> = {}
-  const contentType = context.req.header('Content-Type') ?? ''
-
-  if (contentType.includes('application/json')) {
-    body = await context.req.json()
-  } else {
-    const formData = await context.req.parseBody()
-    body = Object.fromEntries(
-      Object.entries(formData).filter((entry): entry is [string, string] => typeof entry[1] === 'string')
-    )
+  if (parsedBody.error !== null || parsedBody.body === null) {
+    return context.json({ error: 'invalid_request', description: parsedBody.error ?? 'Invalid body' }, 400)
   }
 
+  const { body } = parsedBody
   const { grant_type, code, redirect_uri, client_id, client_secret, code_verifier, refresh_token } = body
 
   // Validate grant type
@@ -259,19 +384,9 @@ oauth.post('/token', async (context) => {
     return context.json({ error: 'invalid_request', description: 'Missing client credentials' }, 400)
   }
 
-  // Validate client credentials
-  const client = await db.query.oauthClients.findFirst({
-    where: { id: client_id },
-  })
+  const client = await authenticateOAuthClient(db, client_id, client_secret)
 
-  if (!client) {
-    return context.json({ error: 'invalid_client' }, 401)
-  }
-
-  // Verify client secret
-  const secretHash = await hashString(client_secret)
-
-  if (secretHash !== client.clientSecretHash) {
+  if (client === null) {
     return context.json({ error: 'invalid_client' }, 401)
   }
 
@@ -296,31 +411,68 @@ oauth.post('/token', async (context) => {
       return context.json({ error: 'invalid_grant' }, 400)
     }
 
+    const isRevoked = storedToken.revokedAt !== null
+
+    if (isRevoked) {
+      await revokeRefreshTokenFamily(db, {
+        familyId: storedToken.familyId,
+        clientId: storedToken.clientId,
+        userId: storedToken.userId,
+      })
+      return context.json({ error: 'invalid_grant', description: 'Refresh token reuse detected' }, 400)
+    }
+
     // Check expiration
     if (storedToken.expiresAt < new Date()) {
-      await db.delete(refreshTokens).where(eq(refreshTokens.id, storedToken.id))
+      await db.update(refreshTokens).set({ revokedAt: new Date() }).where(eq(refreshTokens.id, storedToken.id))
       return context.json({ error: 'invalid_grant', description: 'Refresh token expired' }, 400)
     }
 
-    // Generate new access token
-    const newAccessToken = generateRandomString(32)
-    const accessTokenHash = await hashString(newAccessToken)
-    const accessExpiresAt = new Date(Date.now() + ACCESS_TOKEN_EXPIRATION_HOURS * 60 * 60 * 1000)
+    const tokens = await db.transaction(async (tx) => {
+      const rotatedAt = new Date()
+      const newAccessToken = generateRandomString(32)
+      const accessTokenHash = await hashString(newAccessToken)
+      const newRefreshToken = generateRandomString(32)
+      const refreshTokenHash = await hashString(newRefreshToken)
+      const accessExpiresAt = new Date(Date.now() + ACCESS_TOKEN_EXPIRATION_HOURS * 60 * 60 * 1000)
+      const refreshExpiresAt = new Date(Date.now() + REFRESH_TOKEN_EXPIRATION_DAYS * 24 * 60 * 60 * 1000)
 
-    await db.insert(accessTokens).values({
-      id: generateId(),
-      tokenHash: accessTokenHash,
-      clientId: client_id,
-      userId: storedToken.userId,
-      scope: storedToken.scope,
-      expiresAt: accessExpiresAt,
+      await tx.update(refreshTokens).set({ revokedAt: rotatedAt }).where(eq(refreshTokens.id, storedToken.id))
+
+      await tx.insert(accessTokens).values({
+        id: generateId(),
+        tokenHash: accessTokenHash,
+        clientId: client_id,
+        userId: storedToken.userId,
+        scope: storedToken.scope,
+        expiresAt: accessExpiresAt,
+      })
+
+      await tx.insert(refreshTokens).values({
+        id: generateId(),
+        tokenHash: refreshTokenHash,
+        clientId: client_id,
+        userId: storedToken.userId,
+        familyId: storedToken.familyId,
+        rotatedFromId: storedToken.id,
+        revokedAt: null,
+        scope: storedToken.scope,
+        expiresAt: refreshExpiresAt,
+      })
+
+      return {
+        accessToken: newAccessToken,
+        refreshToken: newRefreshToken,
+        scope: storedToken.scope ?? '',
+      }
     })
 
     return context.json({
-      access_token: newAccessToken,
+      access_token: tokens.accessToken,
       token_type: 'Bearer',
       expires_in: ACCESS_TOKEN_EXPIRATION_HOURS * 60 * 60,
-      scope: storedToken.scope ?? '',
+      refresh_token: tokens.refreshToken,
+      scope: tokens.scope,
     })
   }
 
@@ -353,8 +505,27 @@ oauth.post('/token', async (context) => {
     return context.json({ error: 'invalid_grant', description: 'Authorization code expired' }, 400)
   }
 
-  // Verify PKCE if code_challenge was provided during authorization
+  const requiresVerifier =
+    strictMode ||
+    (authCode.codeChallenge !== null && authCode.codeChallenge !== undefined && authCode.codeChallenge !== '')
+
+  if (requiresVerifier) {
+    if (code_verifier === undefined || code_verifier === null || code_verifier === '') {
+      return context.json({ error: 'invalid_grant', description: 'code_verifier required' }, 400)
+    }
+
+    if (!isValidPkceVerifier(code_verifier)) {
+      return context.json({ error: 'invalid_grant', description: 'Invalid code_verifier format' }, 400)
+    }
+  }
+
   if (authCode.codeChallenge !== null && authCode.codeChallenge !== undefined && authCode.codeChallenge !== '') {
+    const codeChallengeMethod = authCode.codeChallengeMethod ?? 'S256'
+
+    if (codeChallengeMethod !== 'S256') {
+      return context.json({ error: 'invalid_grant', description: 'Unsupported code_challenge_method' }, 400)
+    }
+
     if (code_verifier === undefined || code_verifier === null || code_verifier === '') {
       return context.json({ error: 'invalid_grant', description: 'code_verifier required' }, 400)
     }
@@ -362,7 +533,7 @@ oauth.post('/token', async (context) => {
     const isValid = await verifyCodeChallenge(
       code_verifier,
       authCode.codeChallenge,
-      authCode.codeChallengeMethod ?? 'plain'
+      codeChallengeMethod
     )
 
     if (!isValid) {
@@ -370,44 +541,68 @@ oauth.post('/token', async (context) => {
     }
   }
 
-  // Delete used authorization code (single use)
-  await db.delete(authorizationCodes).where(eq(authorizationCodes.id, authCode.id))
+  try {
+    const issuedTokens = await db.transaction(async (tx) => {
+      const deletedAuthCode = await tx.delete(authorizationCodes).where(eq(authorizationCodes.id, authCode.id)).returning({
+        id: authorizationCodes.id,
+      })
+      const hasDeletedAuthCode = deletedAuthCode.length > 0
 
-  // Generate access token
-  const accessToken = generateRandomString(32)
-  const accessTokenHash = await hashString(accessToken)
-  const accessExpiresAt = new Date(Date.now() + ACCESS_TOKEN_EXPIRATION_HOURS * 60 * 60 * 1000)
+      if (!hasDeletedAuthCode) {
+        throw new Error('AUTH_CODE_ALREADY_USED')
+      }
 
-  await db.insert(accessTokens).values({
-    id: generateId(),
-    tokenHash: accessTokenHash,
-    clientId: client_id,
-    userId: authCode.userId,
-    scope: authCode.scope,
-    expiresAt: accessExpiresAt,
-  })
+      const accessToken = generateRandomString(32)
+      const accessTokenHash = await hashString(accessToken)
+      const refreshToken = generateRandomString(32)
+      const refreshTokenHash = await hashString(refreshToken)
+      const accessExpiresAt = new Date(Date.now() + ACCESS_TOKEN_EXPIRATION_HOURS * 60 * 60 * 1000)
+      const refreshExpiresAt = new Date(Date.now() + REFRESH_TOKEN_EXPIRATION_DAYS * 24 * 60 * 60 * 1000)
+      const familyId = generateId()
 
-  // Generate refresh token
-  const refreshToken = generateRandomString(32)
-  const refreshTokenHash = await hashString(refreshToken)
-  const refreshExpiresAt = new Date(Date.now() + REFRESH_TOKEN_EXPIRATION_DAYS * 24 * 60 * 60 * 1000)
+      await tx.insert(accessTokens).values({
+        id: generateId(),
+        tokenHash: accessTokenHash,
+        clientId: client_id,
+        userId: authCode.userId,
+        scope: authCode.scope,
+        expiresAt: accessExpiresAt,
+      })
 
-  await db.insert(refreshTokens).values({
-    id: generateId(),
-    tokenHash: refreshTokenHash,
-    clientId: client_id,
-    userId: authCode.userId,
-    scope: authCode.scope,
-    expiresAt: refreshExpiresAt,
-  })
+      await tx.insert(refreshTokens).values({
+        id: generateId(),
+        tokenHash: refreshTokenHash,
+        clientId: client_id,
+        userId: authCode.userId,
+        familyId,
+        rotatedFromId: null,
+        revokedAt: null,
+        scope: authCode.scope,
+        expiresAt: refreshExpiresAt,
+      })
 
-  return context.json({
-    access_token: accessToken,
-    token_type: 'Bearer',
-    expires_in: ACCESS_TOKEN_EXPIRATION_HOURS * 60 * 60,
-    refresh_token: refreshToken,
-    scope: authCode.scope ?? '',
-  })
+      return {
+        accessToken,
+        refreshToken,
+      }
+    })
+
+    return context.json({
+      access_token: issuedTokens.accessToken,
+      token_type: 'Bearer',
+      expires_in: ACCESS_TOKEN_EXPIRATION_HOURS * 60 * 60,
+      refresh_token: issuedTokens.refreshToken,
+      scope: authCode.scope ?? '',
+    })
+  } catch (error) {
+    const isCodeReuseError = error instanceof Error && error.message === 'AUTH_CODE_ALREADY_USED'
+
+    if (isCodeReuseError) {
+      return context.json({ error: 'invalid_grant', description: 'Authorization code already used' }, 400)
+    }
+
+    throw error
+  }
 })
 
 /**
@@ -452,7 +647,7 @@ oauth.get('/userinfo', async (context) => {
     return context.json({ error: 'invalid_token', description: 'Token expired' }, 401)
   }
 
-  const {user} = token
+  const { user } = token
 
   if (!user) {
     return context.json({ error: 'invalid_token' }, 401)
@@ -469,24 +664,27 @@ oauth.get('/userinfo', async (context) => {
 
 /**
  * POST /oauth/revoke
- * Revoke an access token
+ * Revoke access or refresh token for authenticated OAuth client
  */
 oauth.post('/revoke', async (context) => {
   const db = context.get('db')
+  const parsedBody = await parseTokenBody(context)
 
-  let body: Record<string, string> = {}
-  const contentType = context.req.header('Content-Type') ?? ''
-
-  if (contentType.includes('application/json')) {
-    body = await context.req.json()
-  } else {
-    const formData = await context.req.parseBody()
-    body = Object.fromEntries(
-      Object.entries(formData).filter((entry): entry is [string, string] => typeof entry[1] === 'string')
-    )
+  if (parsedBody.error !== null || parsedBody.body === null) {
+    return context.json({ error: 'invalid_request', description: parsedBody.error ?? 'Invalid body' }, 400)
   }
 
-  const { token } = body
+  const { token, token_type_hint, client_id, client_secret } = parsedBody.body
+
+  if (!client_id || !client_secret) {
+    return context.json({ error: 'invalid_request', description: 'Missing client credentials' }, 400)
+  }
+
+  const client = await authenticateOAuthClient(db, client_id, client_secret)
+
+  if (client === null) {
+    return context.json({ error: 'invalid_client' }, 401)
+  }
 
   if (!token) {
     // Per RFC 7009, return 200 even if token is missing
@@ -494,7 +692,27 @@ oauth.post('/revoke', async (context) => {
   }
 
   const tokenHash = await hashString(token)
-  await db.delete(accessTokens).where(eq(accessTokens.tokenHash, tokenHash))
+  const isAccessHint = token_type_hint === 'access_token'
+  const isRefreshHint = token_type_hint === 'refresh_token'
+  const revokeAllTokenTypes = !isAccessHint && !isRefreshHint
+
+  if (isAccessHint || revokeAllTokenTypes) {
+    await db.delete(accessTokens).where(
+      and(
+        eq(accessTokens.tokenHash, tokenHash),
+        eq(accessTokens.clientId, client_id),
+      )
+    )
+  }
+
+  if (isRefreshHint || revokeAllTokenTypes) {
+    await db.update(refreshTokens).set({ revokedAt: new Date() }).where(
+      and(
+        eq(refreshTokens.tokenHash, tokenHash),
+        eq(refreshTokens.clientId, client_id),
+      )
+    )
+  }
 
   return context.json({ success: true })
 })

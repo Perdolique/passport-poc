@@ -21,17 +21,17 @@
   "author": "Pier Dolique (Perdoloque)",
   "license": "Unlicense",
   "devDependencies": {
-    "@types/node": "25.2.0",
+    "@types/node": "25.2.3",
     "better-sqlite3": "12.6.2",
     "drizzle-kit": "1.0.0-beta.12-a5629fb",
     "typescript": "5.9.3",
     "vitest": "catalog:",
-    "wrangler": "4.61.1"
+    "wrangler": "4.65.0"
   },
   "dependencies": {
     "drizzle-orm": "1.0.0-beta.12-a5629fb",
     "drizzle-seed": "1.0.0-beta.12-a5629fb",
-    "hono": "4.11.7",
+    "hono": "4.11.9",
     "nanoid": "5.1.6",
     "valibot": "catalog:"
   }
