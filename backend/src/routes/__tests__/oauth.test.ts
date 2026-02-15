@@ -8,6 +8,33 @@ import { hashString } from '../../lib/crypto'
  * Mock database with query builders
  */
 function createMockDb(overrides: Record<string, unknown> = {}) {
+  const insert = vi.fn().mockReturnValue({
+    values: vi.fn().mockResolvedValue(null),
+  })
+  const update = vi.fn().mockReturnValue({
+    set: vi.fn().mockReturnValue({
+      where: vi.fn().mockResolvedValue(null),
+    }),
+  })
+  const deleteFn = vi.fn().mockReturnValue({
+    where: vi.fn().mockReturnValue({
+      returning: vi.fn().mockResolvedValue([{ id: 'deleted-id' }]),
+    }),
+  })
+  interface MockTransactionContext {
+    delete: typeof deleteFn;
+    insert: typeof insert;
+    update: typeof update;
+  }
+
+  const transaction = vi.fn().mockImplementation((runInTransaction: (tx: MockTransactionContext) => unknown) =>
+    runInTransaction({
+      delete: deleteFn,
+      insert,
+      update,
+    }),
+  )
+
   return {
     query: {
       sessions: {
@@ -26,17 +53,10 @@ function createMockDb(overrides: Record<string, unknown> = {}) {
         findFirst: vi.fn().mockResolvedValue(null),
       },
     },
-    insert: vi.fn().mockReturnValue({
-      values: vi.fn().mockResolvedValue(null),
-    }),
-    update: vi.fn().mockReturnValue({
-      set: vi.fn().mockReturnValue({
-        where: vi.fn().mockResolvedValue(null),
-      }),
-    }),
-    delete: vi.fn().mockReturnValue({
-      where: vi.fn().mockResolvedValue(null),
-    }),
+    insert,
+    update,
+    delete: deleteFn,
+    transaction,
     ...overrides,
   }
 }
@@ -44,12 +64,19 @@ function createMockDb(overrides: Record<string, unknown> = {}) {
 /**
  * Create test app with mocked database
  */
-function createTestApp(mockDb: ReturnType<typeof createMockDb>) {
+function createTestApp(
+  mockDb: ReturnType<typeof createMockDb>,
+  envOverrides: Record<string, string> = {}
+) {
   const app = new Hono<AppContext>()
 
   // Mock database middleware
   app.use('*', async (context, next) => {
     context.set('db', mockDb as never)
+    context.env = {
+      SECURITY_STRICT_OAUTH21: 'false',
+      ...envOverrides,
+    } as never
     await next()
   })
 
@@ -99,6 +126,52 @@ describe('GET /oauth/authorize', () => {
 
     const res = await app.request(
       '/oauth/authorize?response_type=code&client_id=test&redirect_uri=https://example.com&code_challenge=abc&code_challenge_method=invalid',
+    )
+    const json = await res.json()
+
+    expect(res.status).toBe(400)
+    expect(json).toHaveProperty('error', 'invalid_request')
+    expect(json).toHaveProperty('description', 'Invalid code_challenge_method')
+  })
+
+  it('should require state when strict OAuth 2.1 mode is enabled', async () => {
+    const mockDb = createMockDb()
+    const app = createTestApp(mockDb, {
+      SECURITY_STRICT_OAUTH21: 'true',
+    })
+
+    const res = await app.request(
+      '/oauth/authorize?response_type=code&client_id=test-client&redirect_uri=https://example.com/callback&code_challenge=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&code_challenge_method=S256',
+    )
+    const json = await res.json()
+
+    expect(res.status).toBe(400)
+    expect(json).toHaveProperty('error', 'invalid_request')
+    expect(json).toHaveProperty('description', 'Missing state')
+  })
+
+  it('should require code_challenge when strict OAuth 2.1 mode is enabled', async () => {
+    const mockDb = createMockDb()
+    const app = createTestApp(mockDb, {
+      SECURITY_STRICT_OAUTH21: 'true',
+    })
+
+    const res = await app.request(
+      '/oauth/authorize?response_type=code&client_id=test-client&redirect_uri=https://example.com/callback&state=abc123',
+    )
+    const json = await res.json()
+
+    expect(res.status).toBe(400)
+    expect(json).toHaveProperty('error', 'invalid_request')
+    expect(json).toHaveProperty('description', 'Missing code_challenge')
+  })
+
+  it('should reject code_challenge_method=plain', async () => {
+    const mockDb = createMockDb()
+    const app = createTestApp(mockDb)
+
+    const res = await app.request(
+      '/oauth/authorize?response_type=code&client_id=test-client&redirect_uri=https://example.com/callback&code_challenge=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&code_challenge_method=plain',
     )
     const json = await res.json()
 
@@ -246,6 +319,22 @@ describe('POST /oauth/token - authorization_code', () => {
     expect(res.status).toBe(400)
     expect(json).toHaveProperty('error', 'invalid_request')
     expect(json).toHaveProperty('description', 'Missing client credentials')
+  })
+
+  it('should return 400 for invalid JSON body', async () => {
+    const mockDb = createMockDb()
+    const app = createTestApp(mockDb)
+
+    const res = await app.request('/oauth/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{invalid json',
+    })
+    const json = await res.json()
+
+    expect(res.status).toBe(400)
+    expect(json).toHaveProperty('error', 'invalid_request')
+    expect(json).toHaveProperty('description', 'Invalid JSON body')
   })
 
   it('should return 401 for invalid client', async () => {
@@ -418,6 +507,44 @@ describe('POST /oauth/token - authorization_code', () => {
     expect(json).toHaveProperty('description', 'code_verifier required')
   })
 
+  it('should require code_verifier in strict mode even when code_challenge is absent', async () => {
+    const mockDb = createMockDb()
+    const clientSecretHash = await hashString('secret')
+    mockDb.query.oauthClients.findFirst = vi.fn().mockResolvedValue({
+      id: 'test-client',
+      clientSecretHash,
+    })
+    mockDb.query.authorizationCodes.findFirst = vi.fn().mockResolvedValue({
+      id: 'code-1',
+      clientId: 'test-client',
+      redirectUri: 'https://example.com',
+      userId: 'user-1',
+      expiresAt: new Date(Date.now() + 60_000),
+      codeChallenge: null,
+      codeChallengeMethod: null,
+    })
+
+    const app = createTestApp(mockDb, {
+      SECURITY_STRICT_OAUTH21: 'true',
+    })
+    const res = await app.request('/oauth/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'authorization_code',
+        client_id: 'test-client',
+        client_secret: 'secret',
+        code: 'valid-code',
+        redirect_uri: 'https://example.com',
+      }).toString(),
+    })
+    const json = await res.json()
+
+    expect(res.status).toBe(400)
+    expect(json).toHaveProperty('error', 'invalid_grant')
+    expect(json).toHaveProperty('description', 'code_verifier required')
+  })
+
   it('should return tokens for valid authorization code', async () => {
     const mockDb = createMockDb()
     const clientSecretHash = await hashString('secret')
@@ -560,6 +687,8 @@ describe('POST /oauth/token - refresh_token', () => {
       id: 'token-1',
       // Different client
       clientId: 'other-client',
+      familyId: 'family-1',
+      revokedAt: null,
       userId: 'user-1',
       expiresAt: new Date(Date.now() + 86_400_000),
     })
@@ -581,6 +710,42 @@ describe('POST /oauth/token - refresh_token', () => {
     expect(json).toHaveProperty('error', 'invalid_grant')
   })
 
+  it('should revoke token family when revoked refresh token is reused', async () => {
+    const mockDb = createMockDb()
+    const clientSecretHash = await hashString('secret')
+    mockDb.query.oauthClients.findFirst = vi.fn().mockResolvedValue({
+      id: 'test-client',
+      clientSecretHash,
+    })
+    mockDb.query.refreshTokens.findFirst = vi.fn().mockResolvedValue({
+      id: 'token-1',
+      clientId: 'test-client',
+      familyId: 'family-1',
+      revokedAt: new Date(Date.now() - 1000),
+      userId: 'user-1',
+      expiresAt: new Date(Date.now() + 86_400_000),
+    })
+
+    const app = createTestApp(mockDb)
+    const res = await app.request('/oauth/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'refresh_token',
+        client_id: 'test-client',
+        client_secret: 'secret',
+        refresh_token: 'reused-token',
+      }).toString(),
+    })
+    const json = await res.json()
+
+    expect(res.status).toBe(400)
+    expect(json).toHaveProperty('error', 'invalid_grant')
+    expect(json).toHaveProperty('description', 'Refresh token reuse detected')
+    expect(mockDb.update).toHaveBeenCalled()
+    expect(mockDb.delete).toHaveBeenCalled()
+  })
+
   it('should return 400 for expired refresh token', async () => {
     const mockDb = createMockDb()
     const clientSecretHash = await hashString('secret')
@@ -591,6 +756,8 @@ describe('POST /oauth/token - refresh_token', () => {
     mockDb.query.refreshTokens.findFirst = vi.fn().mockResolvedValue({
       id: 'token-1',
       clientId: 'test-client',
+      familyId: 'family-1',
+      revokedAt: null,
       userId: 'user-1',
       // Expired
       expiresAt: new Date(Date.now() - 1000),
@@ -624,6 +791,8 @@ describe('POST /oauth/token - refresh_token', () => {
     mockDb.query.refreshTokens.findFirst = vi.fn().mockResolvedValue({
       id: 'token-1',
       clientId: 'test-client',
+      familyId: 'family-1',
+      revokedAt: null,
       userId: 'user-1',
       scope: 'openid',
       expiresAt: new Date(Date.now() + 86_400_000),
@@ -647,8 +816,7 @@ describe('POST /oauth/token - refresh_token', () => {
     expect(json).toHaveProperty('token_type', 'Bearer')
     expect(json).toHaveProperty('expires_in')
     expect(json).toHaveProperty('scope', 'openid')
-    // No refresh_token in response for refresh_token grant
-    expect(json).not.toHaveProperty('refresh_token')
+    expect(json).toHaveProperty('refresh_token')
   })
 })
 
@@ -742,14 +910,40 @@ describe('GET /oauth/userinfo', () => {
 })
 
 describe('POST /oauth/revoke', () => {
-  it('should return success even when token is missing (RFC 7009)', async () => {
+  it('should reject revoke request without client credentials', async () => {
     const mockDb = createMockDb()
     const app = createTestApp(mockDb)
 
     const res = await app.request('/oauth/revoke', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: '',
+      body: new URLSearchParams({
+        token: 'token',
+      }).toString(),
+    })
+    const json = await res.json()
+
+    expect(res.status).toBe(400)
+    expect(json).toHaveProperty('error', 'invalid_request')
+    expect(json).toHaveProperty('description', 'Missing client credentials')
+  })
+
+  it('should return success even when token is missing (RFC 7009)', async () => {
+    const mockDb = createMockDb()
+    const clientSecretHash = await hashString('secret')
+    mockDb.query.oauthClients.findFirst = vi.fn().mockResolvedValue({
+      id: 'test-client',
+      clientSecretHash,
+    })
+    const app = createTestApp(mockDb)
+
+    const res = await app.request('/oauth/revoke', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        client_id: 'test-client',
+        client_secret: 'secret',
+      }).toString(),
     })
     const json = await res.json()
 
@@ -759,12 +953,22 @@ describe('POST /oauth/revoke', () => {
 
   it('should revoke access token successfully', async () => {
     const mockDb = createMockDb()
+    const clientSecretHash = await hashString('secret')
+    mockDb.query.oauthClients.findFirst = vi.fn().mockResolvedValue({
+      id: 'test-client',
+      clientSecretHash,
+    })
     const app = createTestApp(mockDb)
 
     const res = await app.request('/oauth/revoke', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ token: 'valid-access-token' }).toString(),
+      body: new URLSearchParams({
+        client_id: 'test-client',
+        client_secret: 'secret',
+        token: 'valid-access-token',
+        token_type_hint: 'access_token',
+      }).toString(),
     })
     const json = await res.json()
 
@@ -773,18 +977,69 @@ describe('POST /oauth/revoke', () => {
     expect(mockDb.delete).toHaveBeenCalled()
   })
 
+  it('should revoke refresh token when token_type_hint=refresh_token', async () => {
+    const mockDb = createMockDb()
+    const clientSecretHash = await hashString('secret')
+    mockDb.query.oauthClients.findFirst = vi.fn().mockResolvedValue({
+      id: 'test-client',
+      clientSecretHash,
+    })
+    const app = createTestApp(mockDb)
+
+    const res = await app.request('/oauth/revoke', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        client_id: 'test-client',
+        client_secret: 'secret',
+        token: 'valid-refresh-token',
+        token_type_hint: 'refresh_token',
+      }).toString(),
+    })
+    const json = await res.json()
+
+    expect(res.status).toBe(200)
+    expect(json).toHaveProperty('success', true)
+    expect(mockDb.update).toHaveBeenCalled()
+  })
+
   it('should accept JSON body', async () => {
+    const mockDb = createMockDb()
+    const clientSecretHash = await hashString('secret')
+    mockDb.query.oauthClients.findFirst = vi.fn().mockResolvedValue({
+      id: 'test-client',
+      clientSecretHash,
+    })
+    const app = createTestApp(mockDb)
+
+    const res = await app.request('/oauth/revoke', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        client_id: 'test-client',
+        client_secret: 'secret',
+        token: 'valid-access-token',
+      }),
+    })
+    const json = await res.json()
+
+    expect(res.status).toBe(200)
+    expect(json).toHaveProperty('success', true)
+  })
+
+  it('should return 400 for invalid JSON body', async () => {
     const mockDb = createMockDb()
     const app = createTestApp(mockDb)
 
     const res = await app.request('/oauth/revoke', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token: 'valid-access-token' }),
+      body: '{invalid json',
     })
     const json = await res.json()
 
-    expect(res.status).toBe(200)
-    expect(json).toHaveProperty('success', true)
+    expect(res.status).toBe(400)
+    expect(json).toHaveProperty('error', 'invalid_request')
+    expect(json).toHaveProperty('description', 'Invalid JSON body')
   })
 })

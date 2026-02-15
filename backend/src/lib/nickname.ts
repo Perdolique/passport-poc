@@ -1,11 +1,14 @@
 import type { Database } from '../db/client'
 import { users } from '../db/schema'
-import { customAlphabet, lowercase, numbers } from 'nanoid'
+import { customAlphabet } from 'nanoid'
 
 const MAX_NICKNAME_GENERATION_ATTEMPTS = 10
-const NICKNAME_SUFFIX_ALPHABET = numbers + lowercase
+const NICKNAME_SUFFIX_NUMBERS = '0123456789'
+const NICKNAME_SUFFIX_LOWERCASE = 'abcdefghijklmnopqrstuvwxyz'
+const NICKNAME_SUFFIX_ALPHABET = NICKNAME_SUFFIX_NUMBERS + NICKNAME_SUFFIX_LOWERCASE
 const NICKNAME_SUFFIX_LENGTH = 5
 const generateNicknameSuffix = customAlphabet(NICKNAME_SUFFIX_ALPHABET, NICKNAME_SUFFIX_LENGTH)
+type NicknameInsertDb = Pick<Database, 'insert'>
 
 const ADJECTIVES = [
   'brisk',
@@ -87,7 +90,7 @@ function isNicknameUniqueConstraintError(error: unknown): boolean {
   )
 }
 
-async function insertUserWithGeneratedNickname(db: Database, userId: string): Promise<string> {
+async function insertUserWithGeneratedNickname(db: NicknameInsertDb, userId: string): Promise<string> {
   for (let attempt = 0; attempt < MAX_NICKNAME_GENERATION_ATTEMPTS; attempt += 1) {
     const nickname = generateNicknameCandidate()
 

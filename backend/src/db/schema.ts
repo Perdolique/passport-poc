@@ -1,6 +1,7 @@
 // oxlint-disable max-lines
 import type { AuthProviderId, AuthProviderType } from '@/types'
-import { sqliteTable, text, integer, uniqueIndex, index } from 'drizzle-orm/sqlite-core'
+import { sqliteTable, text, integer, uniqueIndex, index, check } from 'drizzle-orm/sqlite-core'
+import { sql } from 'drizzle-orm'
 
 /**
  * Base OAuth configuration shared by most providers
@@ -90,7 +91,16 @@ const authProviders = sqliteTable('auth_providers', {
     .$defaultFn(
       () => new Date()
     ),
-})
+}, (table) => [
+  check(
+    'auth_providers_id_check',
+    sql`${table.id} in ('anonymous', 'twitch')`
+  ),
+  check(
+    'auth_providers_type_check',
+    sql`${table.type} in ('anonymous', 'oauth')`
+  ),
+])
 
 /**
  * Users table - stores all user accounts (both anonymous and linked)
@@ -119,6 +129,10 @@ const users = sqliteTable('users', {
       () => new Date(),
     ),
 }, (table) => [
+  check(
+    'users_role_check',
+    sql`${table.role} in ('user', 'admin')`
+  ),
   uniqueIndex('users_nickname_idx').on(table.nickname),
   index('users_created_at_idx').on(table.createdAt),
 ])
@@ -234,17 +248,14 @@ const oauthAccounts = sqliteTable('oauth_accounts', {
       { onDelete: 'cascade' },
     ),
 
-  accessToken:
-    text('access_token')
-    .notNull(),
+  providerLogin:
+    text('provider_login'),
 
-  refreshToken:
-    text('refresh_token'),
+  providerDisplayName:
+    text('provider_display_name'),
 
-  tokenExpiresAt:
-    integer('token_expires_at', {
-      mode: 'timestamp',
-    }),
+  providerProfileImageUrl:
+    text('provider_profile_image_url'),
 
   createdAt:
     integer('created_at', {
@@ -265,6 +276,8 @@ const oauthAccounts = sqliteTable('oauth_accounts', {
     ),
 }, (table) => [
   uniqueIndex('oauth_accounts_provider_user_idx').on(table.providerId, table.providerUserId),
+  uniqueIndex('oauth_accounts_user_provider_idx').on(table.userId, table.providerId),
+  index('oauth_accounts_user_id_idx').on(table.userId),
 ])
 
 /**
@@ -406,6 +419,22 @@ const refreshTokens = sqliteTable('refresh_tokens', {
       { onDelete: 'cascade' },
     ),
 
+  familyId:
+    text('family_id')
+    .notNull(),
+
+  rotatedFromId:
+    text('rotated_from_id')
+    .references(
+      (): ReturnType<typeof text> => refreshTokens.id,
+      { onDelete: 'set null' },
+    ),
+
+  revokedAt:
+    integer('revoked_at', {
+      mode: 'timestamp',
+    }),
+
   scope:
     text('scope'),
 
@@ -423,7 +452,10 @@ const refreshTokens = sqliteTable('refresh_tokens', {
     .$defaultFn(
       () => new Date(),
     ),
-})
+}, (table) => [
+  index('refresh_tokens_family_id_idx').on(table.familyId),
+  index('refresh_tokens_expires_at_idx').on(table.expiresAt),
+])
 
 // Export types for use in application code
 type User = typeof users.$inferSelect

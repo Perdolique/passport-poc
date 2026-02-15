@@ -8,7 +8,7 @@ import {
   getReturnToCookie,
   setAccessTokenCookie,
   setRefreshTokenCookie,
-} from '../../utils/oauth'
+} from '#server/utils/oauth'
 
 interface TokenPayload {
   access_token: string;

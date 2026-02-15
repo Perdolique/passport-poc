@@ -7,7 +7,7 @@ import {
   createState,
   setReturnToCookie,
   setOAuthStateCookies,
-} from '../../utils/oauth'
+} from '#server/utils/oauth'
 
 function getQueryValue(value: unknown): string | null {
   if (typeof value === 'string' && value !== '') {

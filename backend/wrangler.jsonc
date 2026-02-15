@@ -11,7 +11,13 @@
 
   "vars": {
     "TWITCH_REDIRECT_URI": "http://localhost:8787/auth/twitch/callback",
-    "FRONTEND_URL": "http://localhost:1487"
+    "FRONTEND_URL": "http://localhost:1487",
+    "CORS_ALLOWED_ORIGINS": "",
+    "SECURITY_STRICT_OAUTH21": "false"
+  },
+
+  "triggers": {
+    "crons": ["*/15 * * * *"]
   },
 
   "observability": {

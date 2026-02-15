@@ -5,7 +5,7 @@ import {
   clearOAuthStateCookies,
   clearSessionCookie,
   clearTokenCookies,
-} from '../../utils/oauth'
+} from '#server/utils/oauth'
 
 export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig(event)

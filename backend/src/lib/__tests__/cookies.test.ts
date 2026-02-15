@@ -38,7 +38,7 @@ describe('cookies', () => {
     it('should set session cookie with correct options', () => {
       setSessionCookie(mockContext, 'token-123')
 
-      expect(honoCookie).toHaveBeenCalledWith(mockContext, 'session_token', 'token-123', {
+      expect(honoCookie).toHaveBeenCalledWith(mockContext, '__Host-session_token', 'token-123', {
         httpOnly: true,
         secure: true,
         sameSite: 'Lax',
@@ -52,36 +52,36 @@ describe('cookies', () => {
     it('should set state and verifier cookies', () => {
       setOAuthStateCookies(mockContext, { state: 'state-123', verifier: 'verifier-456' })
 
-      expect(honoCookie).toHaveBeenCalledWith(mockContext, 'oauth_state', 'state-123', expect.any(Object))
-      expect(honoCookie).toHaveBeenCalledWith(mockContext, 'oauth_verifier', 'verifier-456', expect.any(Object))
+      expect(honoCookie).toHaveBeenCalledWith(mockContext, '__Host-oauth_state', 'state-123', expect.any(Object))
+      expect(honoCookie).toHaveBeenCalledWith(mockContext, '__Host-oauth_verifier', 'verifier-456', expect.any(Object))
     })
 
     it('should set link mode cookie when option is true', () => {
       setOAuthStateCookies(mockContext, { state: 'state-123', verifier: 'verifier-456', linkMode: true })
 
-      expect(honoCookie).toHaveBeenCalledWith(mockContext, 'oauth_link_mode', 'true', expect.any(Object))
+      expect(honoCookie).toHaveBeenCalledWith(mockContext, '__Host-oauth_link_mode', 'true', expect.any(Object))
     })
 
     it('should set redirect cookie when provided', () => {
       setOAuthStateCookies(mockContext, { state: 'state-123', verifier: 'verifier-456', redirect: '/dashboard' })
 
-      expect(honoCookie).toHaveBeenCalledWith(mockContext, 'oauth_redirect', '/dashboard', expect.any(Object))
+      expect(honoCookie).toHaveBeenCalledWith(mockContext, '__Host-oauth_redirect', '/dashboard', expect.any(Object))
     })
   })
 
   describe(getOAuthStateCookies, () => {
     it('should return all OAuth cookies', () => {
       vi.mocked(honoGetCookie).mockImplementation((_ctx, name) => {
-        if (name === 'oauth_state') {
+        if (name === '__Host-oauth_state') {
           return 'state-123'
         }
-        if (name === 'oauth_verifier') {
+        if (name === '__Host-oauth_verifier') {
           return 'verifier-456'
         }
-        if (name === 'oauth_link_mode') {
+        if (name === '__Host-oauth_link_mode') {
           return 'true'
         }
-        if (name === 'oauth_redirect') {
+        if (name === '__Host-oauth_redirect') {
           return '/dashboard'
         }
         return undefined
@@ -99,7 +99,7 @@ describe('cookies', () => {
 
     it('should return false for linkMode when cookie is not "true"', () => {
       vi.mocked(honoGetCookie).mockImplementation((_ctx, name) => {
-        if (name === 'oauth_link_mode') {
+        if (name === '__Host-oauth_link_mode') {
           return 'false'
         }
         return undefined
@@ -115,10 +115,14 @@ describe('cookies', () => {
     it('should delete all OAuth cookies', () => {
       clearOAuthStateCookies(mockContext)
 
-      expect(honoDeleteCookie).toHaveBeenCalledWith(mockContext, 'oauth_state')
-      expect(honoDeleteCookie).toHaveBeenCalledWith(mockContext, 'oauth_verifier')
-      expect(honoDeleteCookie).toHaveBeenCalledWith(mockContext, 'oauth_link_mode')
-      expect(honoDeleteCookie).toHaveBeenCalledWith(mockContext, 'oauth_redirect')
+      expect(honoDeleteCookie).toHaveBeenCalledWith(mockContext, '__Host-oauth_state', expect.any(Object))
+      expect(honoDeleteCookie).toHaveBeenCalledWith(mockContext, 'oauth_state', expect.any(Object))
+      expect(honoDeleteCookie).toHaveBeenCalledWith(mockContext, '__Host-oauth_verifier', expect.any(Object))
+      expect(honoDeleteCookie).toHaveBeenCalledWith(mockContext, 'oauth_verifier', expect.any(Object))
+      expect(honoDeleteCookie).toHaveBeenCalledWith(mockContext, '__Host-oauth_link_mode', expect.any(Object))
+      expect(honoDeleteCookie).toHaveBeenCalledWith(mockContext, 'oauth_link_mode', expect.any(Object))
+      expect(honoDeleteCookie).toHaveBeenCalledWith(mockContext, '__Host-oauth_redirect', expect.any(Object))
+      expect(honoDeleteCookie).toHaveBeenCalledWith(mockContext, 'oauth_redirect', expect.any(Object))
     })
   })
 
@@ -154,7 +158,8 @@ describe('cookies', () => {
     it('should delete session cookie', () => {
       clearSessionCookie(mockContext)
 
-      expect(honoDeleteCookie).toHaveBeenCalledWith(mockContext, 'session_token')
+      expect(honoDeleteCookie).toHaveBeenCalledWith(mockContext, '__Host-session_token', expect.any(Object))
+      expect(honoDeleteCookie).toHaveBeenCalledWith(mockContext, 'session_token', expect.any(Object))
     })
   })
 })

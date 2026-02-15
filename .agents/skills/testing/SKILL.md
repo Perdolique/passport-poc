@@ -41,10 +41,12 @@ Backend tests live in `backend/src/**/__tests__` and use `*.test.ts`.
 - OAuth authorize flow must branch by `Accept` header:
   - API clients (`application/json`) receive `401` with `login_required`.
   - Browser navigation (`text/html`) receives redirect to `/auth/login`.
+- OAuth strict mode (`SECURITY_STRICT_OAUTH21=true`) must reject missing `state`/PKCE parameters and reject `plain` PKCE.
 - OAuth token authorization-code flow must verify client credentials, code ownership, code expiry, and PKCE requirements.
-- OAuth refresh-token flow must reject missing/invalid/revoked/expired refresh tokens and avoid returning a new `refresh_token`.
+- OAuth refresh-token flow must reject missing/invalid/revoked/expired refresh tokens, rotate refresh tokens, and detect token-family reuse.
 - OAuth userinfo flow must reject invalid/expired access tokens.
 - OAuth revoke endpoint must be safe and idempotent.
+- CSRF origin middleware must block cross-origin cookie-authenticated `POST/PATCH/DELETE` requests.
 - Nickname generation must keep readable format and retry on uniqueness collisions.
 - Admin user-management responses must not leak provider secrets/tokens.
 - Admin user deletion must reject admin targets (`409`).

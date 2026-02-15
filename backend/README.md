@@ -7,8 +7,10 @@ Authentication microservice for the Passport project. Handles anonymous user cre
 - 🔐 Anonymous authentication for quick onboarding
 - 🎮 Twitch OAuth with PKCE support
 - 🔗 Account linking (attach OAuth providers to existing users)
-- 🍪 Secure session management with HTTP-only cookies
-- 📦 OAuth2 Authorization Server (for "Login with Passport")
+- 🍪 Secure host-only cookies (`__Host-*`) with legacy dual-read migration
+- 📦 OAuth2 Authorization Server (OAuth 2.1 strict mode via feature flag)
+- 🔁 Refresh token rotation with token-family reuse detection
+- 🛡️ Origin-based CSRF protection for cookie-authenticated state-changing requests
 - 🏷️ Auto-generated immutable nicknames for users
 - 👑 Admin API for auth provider, OAuth client, and user management
 
@@ -52,7 +54,9 @@ SESSION_SECRET=generate_a_random_32_char_string_here
 ```jsonc
 "vars": {
   "TWITCH_REDIRECT_URI": "http://localhost:8787/auth/twitch/callback",
-  "FRONTEND_URL": "http://localhost:1487"
+  "FRONTEND_URL": "http://localhost:1487",
+  "CORS_ALLOWED_ORIGINS": "",
+  "SECURITY_STRICT_OAUTH21": "false"
 }
 ```
 
@@ -131,7 +135,7 @@ Returns service status.
 POST /auth/anonymous
 ```
 
-Creates an anonymous user and session. Sets `session_token` cookie.
+Creates an anonymous user and session. Sets `__Host-session_token` cookie.
 
 **Response:**
 
@@ -162,7 +166,7 @@ Redirects to Twitch authorization page with PKCE.
 | Name | Type | Description |
 |------|------|-------------|
 | `link` | string | Set to `"true"` to link Twitch to existing authenticated user |
-| `redirect` | string | Optional relative `/api/oauth/authorize?...` path restored after frontend callback |
+| `redirect` | string | Optional safe relative frontend path (for example `/settings/security`) restored after frontend callback |
 
 #### Callback
 
@@ -176,7 +180,7 @@ On success, this endpoint responds with a redirect to frontend callback page:
 
 - `${FRONTEND_URL}/auth/callback`
 - If `redirect` was provided to `GET /auth/twitch`, it is forwarded as query parameter.
-- In login mode, a new `session_token` cookie is set before redirect.
+- In login mode, a new `__Host-session_token` cookie is set before redirect.
 
 Error responses are JSON (`4xx`/`5xx`).
 
@@ -407,10 +411,10 @@ Unauthenticated behavior:
 | `response_type` | string | Yes | Must be `"code"` |
 | `client_id` | string | Yes | Registered client ID |
 | `redirect_uri` | string | Yes | Must match registered URI |
-| `state` | string | No | CSRF protection (recommended) |
+| `state` | string | Conditionally | Required when `SECURITY_STRICT_OAUTH21=true` |
 | `scope` | string | No | Requested scopes |
-| `code_challenge` | string | No | PKCE challenge |
-| `code_challenge_method` | string | No | `"S256"` or `"plain"` |
+| `code_challenge` | string | Conditionally | Required when `SECURITY_STRICT_OAUTH21=true`; format must follow PKCE charset/length |
+| `code_challenge_method` | string | Conditionally | Must be `"S256"` when PKCE is used (`plain` is rejected) |
 
 #### Token Endpoint
 
@@ -418,6 +422,8 @@ Unauthenticated behavior:
 POST /oauth/token
 Content-Type: application/x-www-form-urlencoded
 ```
+
+Also accepts `application/json`.
 
 **For Authorization Code:**
 
@@ -428,7 +434,7 @@ Content-Type: application/x-www-form-urlencoded
 | `redirect_uri` | string | Must match authorize request |
 | `client_id` | string | Client ID |
 | `client_secret` | string | Client secret |
-| `code_verifier` | string | PKCE verifier (if challenge was used) |
+| `code_verifier` | string | Required when strict mode is enabled or PKCE challenge was used |
 
 **For Refresh Token:**
 
@@ -438,6 +444,8 @@ Content-Type: application/x-www-form-urlencoded
 | `refresh_token` | string | Refresh token |
 | `client_id` | string | Client ID |
 | `client_secret` | string | Client secret |
+
+Refresh grant returns both `access_token` and a newly rotated `refresh_token`. Reusing an already revoked refresh token revokes the whole token family.
 
 #### UserInfo Endpoint
 
@@ -468,7 +476,10 @@ Body:
 
 | Name | Type | Description |
 |------|------|-------------|
-| `token` | string | Access token to revoke |
+| `client_id` | string | OAuth client ID (required) |
+| `client_secret` | string | OAuth client secret (required) |
+| `token` | string | Access or refresh token to revoke (optional per RFC 7009) |
+| `token_type_hint` | string | Optional hint: `access_token` or `refresh_token` |
 
 Response (`200`):
 
@@ -478,7 +489,7 @@ Response (`200`):
 }
 ```
 
-Per RFC 7009 behavior, the endpoint still returns success when token is missing/unknown.
+Per RFC 7009 behavior, the endpoint still returns success when token is missing/unknown, but revocation is always scoped to the authenticated client.
 
 ## OAuth Flow Example
 
@@ -527,6 +538,16 @@ Set non-secret runtime vars in `wrangler.jsonc`:
 
 - `TWITCH_REDIRECT_URI`
 - `FRONTEND_URL`
+- `CORS_ALLOWED_ORIGINS`
+- `SECURITY_STRICT_OAUTH21`
+
+Application-level in-memory rate limiting is intentionally not used in the Worker.
+Cloudflare edge WAF rate limiting must be configured outside this repo:
+
+- `/oauth/token`: `20/min` per `IP + client_id`
+- `/auth/anonymous`: `10/min` per `IP`
+- `/oauth/authorize`: `60/min` per `IP`
+- `/auth/twitch`: `30/5min` per `IP`
 
 ## Testing
 

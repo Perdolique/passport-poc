@@ -111,7 +111,7 @@ describe('POST /auth/anonymous', () => {
     const res = await app.request('/auth/anonymous', { method: 'POST' })
 
     const setCookie = res.headers.get('Set-Cookie')
-    expect(setCookie).toContain('session_token=')
+    expect(setCookie).toContain('__Host-session_token=')
     expect(setCookie).toContain('HttpOnly')
     expect(setCookie).toContain('Secure')
   })
@@ -203,8 +203,8 @@ describe('GET /auth/twitch', () => {
     const res = await app.request('/auth/twitch')
 
     const setCookieHeader = res.headers.get('Set-Cookie')
-    expect(setCookieHeader).toContain('oauth_state=')
-    expect(setCookieHeader).toContain('oauth_verifier=')
+    expect(setCookieHeader).toContain('__Host-oauth_state=')
+    expect(setCookieHeader).toContain('__Host-oauth_verifier=')
   })
 
   it('should set link mode cookie when link=true', async () => {
@@ -215,7 +215,7 @@ describe('GET /auth/twitch', () => {
     const res = await app.request('/auth/twitch?link=true')
 
     const setCookieHeader = res.headers.get('Set-Cookie')
-    expect(setCookieHeader).toContain('oauth_link_mode=')
+    expect(setCookieHeader).toContain('__Host-oauth_link_mode=')
   })
 
   it('should return 403 when Twitch provider is disabled', async () => {
@@ -228,6 +228,44 @@ describe('GET /auth/twitch', () => {
 
     expect(res.status).toBe(403)
     expect(json).toHaveProperty('error', 'Twitch authentication is disabled')
+  })
+
+  it('should reject absolute redirect parameter', async () => {
+    const mockDb = createMockDb()
+    mockDb.query.authProviders.findFirst = vi.fn().mockResolvedValue({ id: 'twitch', isActive: true })
+
+    const app = createTestApp(mockDb)
+    const res = await app.request('/auth/twitch?redirect=https://evil.example.com/callback')
+    const json = await res.json()
+
+    expect(res.status).toBe(400)
+    expect(json).toHaveProperty('error', 'invalid_request')
+    expect(json).toHaveProperty('description', 'Invalid redirect parameter')
+  })
+
+  it('should reject protocol-relative redirect parameter', async () => {
+    const mockDb = createMockDb()
+    mockDb.query.authProviders.findFirst = vi.fn().mockResolvedValue({ id: 'twitch', isActive: true })
+
+    const app = createTestApp(mockDb)
+    const res = await app.request('/auth/twitch?redirect=%2F%2Fevil.example.com')
+    const json = await res.json()
+
+    expect(res.status).toBe(400)
+    expect(json).toHaveProperty('error', 'invalid_request')
+    expect(json).toHaveProperty('description', 'Invalid redirect parameter')
+  })
+
+  it('should accept safe frontend path redirect parameter', async () => {
+    const mockDb = createMockDb()
+    mockDb.query.authProviders.findFirst = vi.fn().mockResolvedValue({ id: 'twitch', isActive: true })
+
+    const app = createTestApp(mockDb)
+    const res = await app.request('/auth/twitch?redirect=%2Fdashboard%3Ftab%3Dsecurity')
+
+    expect(res.status).toBe(302)
+    const setCookieHeader = res.headers.get('Set-Cookie')
+    expect(setCookieHeader).toContain('__Host-oauth_redirect=')
   })
 })
 
@@ -396,6 +434,46 @@ describe('GET /auth/session', () => {
     expect(json).toHaveProperty('role', 'admin')
     expect(json).toHaveProperty('nickname', 'steady-wolf-7712')
   })
+
+  it('should return twitchUser from local OAuth snapshot', async () => {
+    const mockDb = createMockDb()
+    const expiresAt = new Date(Date.now() + 86_400_000)
+    mockDb.query.sessions.findFirst = vi.fn().mockResolvedValue({
+      id: 'session-1',
+      userId: 'user-1',
+      expiresAt,
+      user: {
+        id: 'user-1',
+        nickname: 'steady-wolf-7712',
+        role: 'user',
+        oauthAccounts: [{
+          providerId: 'twitch',
+          providerUserId: 'twitch-1',
+          providerLogin: 'steadywolf',
+          providerDisplayName: 'Steady Wolf',
+          providerProfileImageUrl: 'https://cdn.example.com/steadywolf.png',
+        }],
+      },
+    })
+
+    const app = createTestApp(mockDb)
+    const res = await app.request('/auth/session', {
+      headers: {
+        Cookie: 'session_token=valid-token',
+      },
+    })
+    const json = await res.json()
+
+    expect(res.status).toBe(200)
+    expect(json).toMatchObject({
+      twitchUser: {
+        id: 'twitch-1',
+        login: 'steadywolf',
+        displayName: 'Steady Wolf',
+        profileImageUrl: 'https://cdn.example.com/steadywolf.png',
+      },
+    })
+  })
 })
 
 describe('POST /auth/logout', () => {
@@ -439,6 +517,6 @@ describe('POST /auth/logout', () => {
     })
 
     const setCookie = res.headers.get('Set-Cookie')
-    expect(setCookie).toContain('session_token=')
+    expect(setCookie).toContain('__Host-session_token=')
   })
 })

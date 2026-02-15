@@ -8,10 +8,10 @@ import { insertUserWithGeneratedNickname } from './nickname'
 
 interface OAuthAccountData {
   providerId: AuthProviderId;
+  providerDisplayName: string;
+  providerLogin: string;
+  providerProfileImageUrl: string;
   providerUserId: string;
-  accessToken: string;
-  refreshToken: string;
-  tokenExpiresAt: Date;
 }
 
 /**
@@ -36,9 +36,9 @@ async function handleOAuthLogin(db: Database, accountData: OAuthAccountData): Pr
     await db
       .update(oauthAccounts)
       .set({
-        accessToken: accountData.accessToken,
-        refreshToken: accountData.refreshToken,
-        tokenExpiresAt: accountData.tokenExpiresAt,
+        providerDisplayName: accountData.providerDisplayName,
+        providerLogin: accountData.providerLogin,
+        providerProfileImageUrl: accountData.providerProfileImageUrl,
         updatedAt: new Date(),
       })
       .where(eq(oauthAccounts.id, existingAccount.id))
@@ -47,17 +47,19 @@ async function handleOAuthLogin(db: Database, accountData: OAuthAccountData): Pr
   }
 
   // Create new user and OAuth account
-  const userId = generateId()
+  return db.transaction(async (tx) => {
+    const userId = generateId()
 
-  await insertUserWithGeneratedNickname(db, userId)
+    await insertUserWithGeneratedNickname(tx, userId)
 
-  await db.insert(oauthAccounts).values({
-    id: generateId(),
-    ...accountData,
-    userId,
+    await tx.insert(oauthAccounts).values({
+      id: generateId(),
+      ...accountData,
+      userId,
+    })
+
+    return userId
   })
-
-  return userId
 }
 
 /**
@@ -85,9 +87,9 @@ async function handleOAuthLink(
       await db
         .update(oauthAccounts)
         .set({
-          accessToken: accountData.accessToken,
-          refreshToken: accountData.refreshToken,
-          tokenExpiresAt: accountData.tokenExpiresAt,
+          providerDisplayName: accountData.providerDisplayName,
+          providerLogin: accountData.providerLogin,
+          providerProfileImageUrl: accountData.providerProfileImageUrl,
           updatedAt: new Date(),
         })
         .where(eq(oauthAccounts.id, existingAccount.id))

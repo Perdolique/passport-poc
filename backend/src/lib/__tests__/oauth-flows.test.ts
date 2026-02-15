@@ -12,25 +12,55 @@ vi.mock('../crypto', async () => {
   }
 })
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+function findOauthInsertPayload(calls: unknown[][]): Record<string, unknown> | undefined {
+  for (const call of calls) {
+    const [firstArgument] = call
+    const hasRecordArgument = isRecord(firstArgument)
+
+    if (hasRecordArgument && firstArgument.providerId === 'twitch') {
+      return firstArgument
+    }
+  }
+
+  return undefined
+}
+
 describe('oauth-flows', () => {
   let mockDb: Database = undefined as unknown as Database
   let mockInsert: ReturnType<typeof vi.fn> = vi.fn()
+  let mockInsertValues: ReturnType<typeof vi.fn> = vi.fn()
+  let mockTransaction: ReturnType<typeof vi.fn> = vi.fn()
   let mockUpdate: ReturnType<typeof vi.fn> = vi.fn()
   let mockFindFirst: ReturnType<typeof vi.fn> = vi.fn()
 
   beforeEach(() => {
+    mockInsertValues = vi.fn().mockResolvedValue(undefined)
     mockInsert = vi.fn().mockReturnValue({
-      values: vi.fn().mockResolvedValue(undefined),
+      values: mockInsertValues,
     })
     mockUpdate = vi.fn().mockReturnValue({
       set: vi.fn().mockReturnValue({
         where: vi.fn().mockResolvedValue(undefined),
       }),
     })
+    interface MockTransactionContext {
+      insert: typeof mockInsert;
+    }
+
+    mockTransaction = vi.fn().mockImplementation((runInTransaction: (tx: MockTransactionContext) => unknown) =>
+      runInTransaction({
+        insert: mockInsert,
+      }),
+    )
     mockFindFirst = vi.fn()
 
     mockDb = {
       insert: mockInsert,
+      transaction: mockTransaction,
       update: mockUpdate,
       query: {
         oauthAccounts: {
@@ -43,11 +73,11 @@ describe('oauth-flows', () => {
   })
 
   const mockAccountData = {
+    providerDisplayName: 'Twitch User',
     providerId: 'twitch' as const,
+    providerLogin: 'twitch-user',
+    providerProfileImageUrl: 'https://example.com/avatar.png',
     providerUserId: 'twitch-123',
-    accessToken: 'access-token',
-    refreshToken: 'refresh-token',
-    tokenExpiresAt: new Date('2026-03-04T00:00:00Z'),
   }
 
   describe(handleOAuthLogin, () => {
@@ -73,10 +103,22 @@ describe('oauth-flows', () => {
       vi.mocked(generateId).mockReturnValueOnce('user-new').mockReturnValueOnce('oauth-acc-new')
 
       const result = await handleOAuthLogin(mockDb, mockAccountData)
+      const insertCalls: unknown[][] = mockInsertValues.mock.calls
+      const oauthInsertPayload = findOauthInsertPayload(insertCalls)
+
+      if (oauthInsertPayload === undefined) {
+        throw new Error('Expected OAuth account insert payload')
+      }
 
       expect(result).toBe('user-new')
       // users + oauthAccounts
       expect(mockInsert).toHaveBeenCalledTimes(2)
+      expect(oauthInsertPayload).toHaveProperty('providerLogin', 'twitch-user')
+      expect(oauthInsertPayload).toHaveProperty('providerDisplayName', 'Twitch User')
+      expect(oauthInsertPayload).toHaveProperty('providerProfileImageUrl', 'https://example.com/avatar.png')
+      expect(oauthInsertPayload).not.toHaveProperty('accessToken')
+      expect(oauthInsertPayload).not.toHaveProperty('refreshToken')
+      expect(oauthInsertPayload).not.toHaveProperty('tokenExpiresAt')
     })
   })
 
@@ -120,11 +162,23 @@ describe('oauth-flows', () => {
       vi.mocked(generateId).mockReturnValue('oauth-acc-new')
 
       await handleOAuthLink(mockDb, userId, mockAccountData)
+      const insertCalls: unknown[][] = mockInsertValues.mock.calls
+      const oauthInsertPayload = findOauthInsertPayload(insertCalls)
+
+      if (oauthInsertPayload === undefined) {
+        throw new Error('Expected OAuth account insert payload')
+      }
 
       // oauthAccounts - should create new OAuth account link
       expect(mockInsert).toHaveBeenCalled()
       // No longer updates users table - anonymous status is computed from oauth_accounts
       expect(mockUpdate).not.toHaveBeenCalled()
+      expect(oauthInsertPayload).toHaveProperty('providerLogin', 'twitch-user')
+      expect(oauthInsertPayload).toHaveProperty('providerDisplayName', 'Twitch User')
+      expect(oauthInsertPayload).toHaveProperty('providerProfileImageUrl', 'https://example.com/avatar.png')
+      expect(oauthInsertPayload).not.toHaveProperty('accessToken')
+      expect(oauthInsertPayload).not.toHaveProperty('refreshToken')
+      expect(oauthInsertPayload).not.toHaveProperty('tokenExpiresAt')
     })
 
     it('should have error code ACCOUNT_ALREADY_LINKED when account linked to different user', async () => {
