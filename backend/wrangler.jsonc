@@ -4,11 +4,6 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-01-31",
 
-  "d1_databases": [{
-    "binding": "DB",
-    "database_name": "passport-db"
-  }],
-
   "vars": {
     "TWITCH_REDIRECT_URI": "http://localhost:8787/auth/twitch/callback",
     "FRONTEND_URL": "http://localhost:1487",

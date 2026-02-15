@@ -1,771 +1,1142 @@
 {
-  "version": "7",
-  "dialect": "sqlite",
-  "id": "4f9f03b1-6ea7-485a-a977-c785e0ae7705",
+  "version": "8",
+  "dialect": "postgres",
+  "id": "6bf9e311-352b-413a-972c-22d3427bc2c1",
   "prevIds": [
-    "3d93fb43-e3a5-4ae8-9685-81dd91678325"
+    "00000000-0000-0000-0000-000000000000"
   ],
   "ddl": [
     {
+      "isRlsEnabled": false,
       "name": "access_tokens",
-      "entityType": "tables"
+      "entityType": "tables",
+      "schema": "public"
     },
     {
+      "isRlsEnabled": false,
       "name": "auth_providers",
-      "entityType": "tables"
+      "entityType": "tables",
+      "schema": "public"
     },
     {
+      "isRlsEnabled": false,
       "name": "authorization_codes",
-      "entityType": "tables"
+      "entityType": "tables",
+      "schema": "public"
     },
     {
+      "isRlsEnabled": false,
       "name": "oauth_accounts",
-      "entityType": "tables"
+      "entityType": "tables",
+      "schema": "public"
     },
     {
+      "isRlsEnabled": false,
       "name": "oauth_clients",
-      "entityType": "tables"
+      "entityType": "tables",
+      "schema": "public"
     },
     {
+      "isRlsEnabled": false,
       "name": "refresh_tokens",
-      "entityType": "tables"
+      "entityType": "tables",
+      "schema": "public"
     },
     {
+      "isRlsEnabled": false,
       "name": "sessions",
-      "entityType": "tables"
+      "entityType": "tables",
+      "schema": "public"
     },
     {
+      "isRlsEnabled": false,
       "name": "users",
-      "entityType": "tables"
+      "entityType": "tables",
+      "schema": "public"
     },
     {
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "uuidv7()",
       "generated": null,
+      "identity": null,
       "name": "id",
       "entityType": "columns",
+      "schema": "public",
       "table": "access_tokens"
     },
     {
       "type": "text",
+      "typeSchema": null,
       "notNull": true,
-      "autoincrement": false,
+      "dimensions": 0,
       "default": null,
       "generated": null,
+      "identity": null,
       "name": "token_hash",
       "entityType": "columns",
+      "schema": "public",
       "table": "access_tokens"
     },
     {
       "type": "text",
+      "typeSchema": null,
       "notNull": true,
-      "autoincrement": false,
+      "dimensions": 0,
       "default": null,
       "generated": null,
+      "identity": null,
       "name": "client_id",
       "entityType": "columns",
+      "schema": "public",
       "table": "access_tokens"
     },
     {
-      "type": "text",
+      "type": "uuid",
+      "typeSchema": null,
       "notNull": true,
-      "autoincrement": false,
+      "dimensions": 0,
       "default": null,
       "generated": null,
+      "identity": null,
       "name": "user_id",
       "entityType": "columns",
+      "schema": "public",
       "table": "access_tokens"
     },
     {
       "type": "text",
+      "typeSchema": null,
       "notNull": false,
-      "autoincrement": false,
+      "dimensions": 0,
       "default": null,
       "generated": null,
+      "identity": null,
       "name": "scope",
       "entityType": "columns",
+      "schema": "public",
       "table": "access_tokens"
     },
     {
-      "type": "integer",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
       "notNull": true,
-      "autoincrement": false,
+      "dimensions": 0,
       "default": null,
       "generated": null,
+      "identity": null,
       "name": "expires_at",
       "entityType": "columns",
+      "schema": "public",
       "table": "access_tokens"
     },
     {
-      "type": "integer",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
       "notNull": true,
-      "autoincrement": false,
-      "default": null,
+      "dimensions": 0,
+      "default": "now()",
       "generated": null,
+      "identity": null,
       "name": "created_at",
       "entityType": "columns",
+      "schema": "public",
       "table": "access_tokens"
     },
     {
       "type": "text",
-      "notNull": false,
-      "autoincrement": false,
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
       "default": null,
       "generated": null,
+      "identity": null,
       "name": "id",
       "entityType": "columns",
+      "schema": "public",
       "table": "auth_providers"
     },
     {
       "type": "text",
+      "typeSchema": null,
       "notNull": true,
-      "autoincrement": false,
+      "dimensions": 0,
       "default": null,
       "generated": null,
+      "identity": null,
       "name": "name",
       "entityType": "columns",
+      "schema": "public",
       "table": "auth_providers"
     },
     {
       "type": "text",
+      "typeSchema": null,
       "notNull": true,
-      "autoincrement": false,
+      "dimensions": 0,
       "default": null,
       "generated": null,
+      "identity": null,
       "name": "type",
       "entityType": "columns",
+      "schema": "public",
       "table": "auth_providers"
     },
     {
-      "type": "integer",
+      "type": "boolean",
+      "typeSchema": null,
       "notNull": true,
-      "autoincrement": false,
+      "dimensions": 0,
       "default": "true",
       "generated": null,
+      "identity": null,
       "name": "is_active",
       "entityType": "columns",
+      "schema": "public",
       "table": "auth_providers"
     },
     {
-      "type": "text",
+      "type": "jsonb",
+      "typeSchema": null,
       "notNull": false,
-      "autoincrement": false,
+      "dimensions": 0,
       "default": null,
       "generated": null,
+      "identity": null,
       "name": "config",
       "entityType": "columns",
+      "schema": "public",
       "table": "auth_providers"
     },
     {
-      "type": "integer",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
       "notNull": true,
-      "autoincrement": false,
-      "default": null,
+      "dimensions": 0,
+      "default": "now()",
       "generated": null,
+      "identity": null,
       "name": "created_at",
       "entityType": "columns",
+      "schema": "public",
       "table": "auth_providers"
     },
     {
-      "type": "integer",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
       "notNull": true,
-      "autoincrement": false,
-      "default": null,
+      "dimensions": 0,
+      "default": "now()",
       "generated": null,
+      "identity": null,
       "name": "updated_at",
       "entityType": "columns",
+      "schema": "public",
       "table": "auth_providers"
     },
     {
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "uuidv7()",
       "generated": null,
+      "identity": null,
       "name": "id",
       "entityType": "columns",
+      "schema": "public",
       "table": "authorization_codes"
     },
     {
       "type": "text",
+      "typeSchema": null,
       "notNull": true,
-      "autoincrement": false,
+      "dimensions": 0,
       "default": null,
       "generated": null,
+      "identity": null,
       "name": "code_hash",
       "entityType": "columns",
+      "schema": "public",
       "table": "authorization_codes"
     },
     {
       "type": "text",
+      "typeSchema": null,
       "notNull": true,
-      "autoincrement": false,
+      "dimensions": 0,
       "default": null,
       "generated": null,
+      "identity": null,
       "name": "client_id",
       "entityType": "columns",
+      "schema": "public",
       "table": "authorization_codes"
     },
     {
-      "type": "text",
+      "type": "uuid",
+      "typeSchema": null,
       "notNull": true,
-      "autoincrement": false,
+      "dimensions": 0,
       "default": null,
       "generated": null,
+      "identity": null,
       "name": "user_id",
       "entityType": "columns",
+      "schema": "public",
       "table": "authorization_codes"
     },
     {
       "type": "text",
+      "typeSchema": null,
       "notNull": true,
-      "autoincrement": false,
+      "dimensions": 0,
       "default": null,
       "generated": null,
+      "identity": null,
       "name": "redirect_uri",
       "entityType": "columns",
+      "schema": "public",
       "table": "authorization_codes"
     },
     {
       "type": "text",
+      "typeSchema": null,
       "notNull": false,
-      "autoincrement": false,
+      "dimensions": 0,
       "default": null,
       "generated": null,
+      "identity": null,
       "name": "scope",
       "entityType": "columns",
+      "schema": "public",
       "table": "authorization_codes"
     },
     {
       "type": "text",
+      "typeSchema": null,
       "notNull": false,
-      "autoincrement": false,
+      "dimensions": 0,
       "default": null,
       "generated": null,
+      "identity": null,
       "name": "code_challenge",
       "entityType": "columns",
+      "schema": "public",
       "table": "authorization_codes"
     },
     {
       "type": "text",
+      "typeSchema": null,
       "notNull": false,
-      "autoincrement": false,
+      "dimensions": 0,
       "default": null,
       "generated": null,
+      "identity": null,
       "name": "code_challenge_method",
       "entityType": "columns",
+      "schema": "public",
       "table": "authorization_codes"
     },
     {
-      "type": "integer",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
       "notNull": true,
-      "autoincrement": false,
+      "dimensions": 0,
       "default": null,
       "generated": null,
+      "identity": null,
       "name": "expires_at",
       "entityType": "columns",
+      "schema": "public",
       "table": "authorization_codes"
     },
     {
-      "type": "integer",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
       "notNull": true,
-      "autoincrement": false,
-      "default": null,
+      "dimensions": 0,
+      "default": "now()",
       "generated": null,
+      "identity": null,
       "name": "created_at",
       "entityType": "columns",
+      "schema": "public",
       "table": "authorization_codes"
     },
     {
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "uuidv7()",
       "generated": null,
+      "identity": null,
       "name": "id",
       "entityType": "columns",
+      "schema": "public",
       "table": "oauth_accounts"
     },
     {
       "type": "text",
+      "typeSchema": null,
       "notNull": true,
-      "autoincrement": false,
+      "dimensions": 0,
       "default": null,
       "generated": null,
+      "identity": null,
       "name": "provider_id",
       "entityType": "columns",
+      "schema": "public",
       "table": "oauth_accounts"
     },
     {
       "type": "text",
+      "typeSchema": null,
       "notNull": true,
-      "autoincrement": false,
+      "dimensions": 0,
       "default": null,
       "generated": null,
+      "identity": null,
       "name": "provider_user_id",
       "entityType": "columns",
+      "schema": "public",
       "table": "oauth_accounts"
     },
     {
-      "type": "text",
+      "type": "uuid",
+      "typeSchema": null,
       "notNull": true,
-      "autoincrement": false,
+      "dimensions": 0,
       "default": null,
       "generated": null,
+      "identity": null,
       "name": "user_id",
       "entityType": "columns",
+      "schema": "public",
       "table": "oauth_accounts"
     },
     {
       "type": "text",
+      "typeSchema": null,
       "notNull": false,
-      "autoincrement": false,
+      "dimensions": 0,
       "default": null,
       "generated": null,
+      "identity": null,
       "name": "provider_login",
       "entityType": "columns",
+      "schema": "public",
       "table": "oauth_accounts"
     },
     {
       "type": "text",
+      "typeSchema": null,
       "notNull": false,
-      "autoincrement": false,
+      "dimensions": 0,
       "default": null,
       "generated": null,
+      "identity": null,
       "name": "provider_display_name",
       "entityType": "columns",
+      "schema": "public",
       "table": "oauth_accounts"
     },
     {
       "type": "text",
+      "typeSchema": null,
       "notNull": false,
-      "autoincrement": false,
+      "dimensions": 0,
       "default": null,
       "generated": null,
+      "identity": null,
       "name": "provider_profile_image_url",
       "entityType": "columns",
+      "schema": "public",
       "table": "oauth_accounts"
     },
     {
-      "type": "integer",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
       "notNull": true,
-      "autoincrement": false,
-      "default": null,
+      "dimensions": 0,
+      "default": "now()",
       "generated": null,
+      "identity": null,
       "name": "created_at",
       "entityType": "columns",
+      "schema": "public",
       "table": "oauth_accounts"
     },
     {
-      "type": "integer",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
       "notNull": true,
-      "autoincrement": false,
-      "default": null,
+      "dimensions": 0,
+      "default": "now()",
       "generated": null,
+      "identity": null,
       "name": "updated_at",
       "entityType": "columns",
+      "schema": "public",
       "table": "oauth_accounts"
     },
     {
       "type": "text",
-      "notNull": false,
-      "autoincrement": false,
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
       "default": null,
       "generated": null,
+      "identity": null,
       "name": "id",
       "entityType": "columns",
+      "schema": "public",
       "table": "oauth_clients"
     },
     {
       "type": "text",
+      "typeSchema": null,
       "notNull": true,
-      "autoincrement": false,
+      "dimensions": 0,
       "default": null,
       "generated": null,
+      "identity": null,
       "name": "name",
       "entityType": "columns",
+      "schema": "public",
       "table": "oauth_clients"
     },
     {
       "type": "text",
+      "typeSchema": null,
       "notNull": true,
-      "autoincrement": false,
+      "dimensions": 0,
       "default": null,
       "generated": null,
+      "identity": null,
       "name": "client_secret_hash",
       "entityType": "columns",
+      "schema": "public",
       "table": "oauth_clients"
     },
     {
       "type": "text",
+      "typeSchema": null,
       "notNull": true,
-      "autoincrement": false,
+      "dimensions": 0,
       "default": null,
       "generated": null,
+      "identity": null,
       "name": "redirect_uris",
       "entityType": "columns",
+      "schema": "public",
       "table": "oauth_clients"
     },
     {
-      "type": "integer",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
       "notNull": true,
-      "autoincrement": false,
-      "default": null,
+      "dimensions": 0,
+      "default": "now()",
       "generated": null,
+      "identity": null,
       "name": "created_at",
       "entityType": "columns",
+      "schema": "public",
       "table": "oauth_clients"
     },
     {
-      "type": "integer",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
       "notNull": true,
-      "autoincrement": false,
-      "default": null,
+      "dimensions": 0,
+      "default": "now()",
       "generated": null,
+      "identity": null,
       "name": "updated_at",
       "entityType": "columns",
+      "schema": "public",
       "table": "oauth_clients"
     },
     {
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "uuidv7()",
       "generated": null,
+      "identity": null,
       "name": "id",
       "entityType": "columns",
+      "schema": "public",
       "table": "refresh_tokens"
     },
     {
       "type": "text",
+      "typeSchema": null,
       "notNull": true,
-      "autoincrement": false,
+      "dimensions": 0,
       "default": null,
       "generated": null,
+      "identity": null,
       "name": "token_hash",
       "entityType": "columns",
+      "schema": "public",
       "table": "refresh_tokens"
     },
     {
       "type": "text",
+      "typeSchema": null,
       "notNull": true,
-      "autoincrement": false,
+      "dimensions": 0,
       "default": null,
       "generated": null,
+      "identity": null,
       "name": "client_id",
       "entityType": "columns",
+      "schema": "public",
       "table": "refresh_tokens"
     },
     {
-      "type": "text",
+      "type": "uuid",
+      "typeSchema": null,
       "notNull": true,
-      "autoincrement": false,
+      "dimensions": 0,
       "default": null,
       "generated": null,
+      "identity": null,
       "name": "user_id",
       "entityType": "columns",
+      "schema": "public",
       "table": "refresh_tokens"
     },
     {
-      "type": "text",
+      "type": "uuid",
+      "typeSchema": null,
       "notNull": true,
-      "autoincrement": false,
-      "default": null,
+      "dimensions": 0,
+      "default": "uuidv7()",
       "generated": null,
+      "identity": null,
       "name": "family_id",
       "entityType": "columns",
+      "schema": "public",
       "table": "refresh_tokens"
     },
     {
-      "type": "text",
+      "type": "uuid",
+      "typeSchema": null,
       "notNull": false,
-      "autoincrement": false,
+      "dimensions": 0,
       "default": null,
       "generated": null,
+      "identity": null,
       "name": "rotated_from_id",
       "entityType": "columns",
+      "schema": "public",
       "table": "refresh_tokens"
     },
     {
-      "type": "integer",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
       "notNull": false,
-      "autoincrement": false,
+      "dimensions": 0,
       "default": null,
       "generated": null,
+      "identity": null,
       "name": "revoked_at",
       "entityType": "columns",
+      "schema": "public",
       "table": "refresh_tokens"
     },
     {
       "type": "text",
+      "typeSchema": null,
       "notNull": false,
-      "autoincrement": false,
+      "dimensions": 0,
       "default": null,
       "generated": null,
+      "identity": null,
       "name": "scope",
       "entityType": "columns",
+      "schema": "public",
       "table": "refresh_tokens"
     },
     {
-      "type": "integer",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
       "notNull": true,
-      "autoincrement": false,
+      "dimensions": 0,
       "default": null,
       "generated": null,
+      "identity": null,
       "name": "expires_at",
       "entityType": "columns",
+      "schema": "public",
       "table": "refresh_tokens"
     },
     {
-      "type": "integer",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
       "notNull": true,
-      "autoincrement": false,
-      "default": null,
+      "dimensions": 0,
+      "default": "now()",
       "generated": null,
+      "identity": null,
       "name": "created_at",
       "entityType": "columns",
+      "schema": "public",
       "table": "refresh_tokens"
     },
     {
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "uuidv7()",
       "generated": null,
+      "identity": null,
       "name": "id",
       "entityType": "columns",
+      "schema": "public",
       "table": "sessions"
     },
     {
       "type": "text",
+      "typeSchema": null,
       "notNull": true,
-      "autoincrement": false,
+      "dimensions": 0,
       "default": null,
       "generated": null,
+      "identity": null,
       "name": "token_hash",
       "entityType": "columns",
+      "schema": "public",
       "table": "sessions"
     },
     {
-      "type": "text",
+      "type": "uuid",
+      "typeSchema": null,
       "notNull": true,
-      "autoincrement": false,
+      "dimensions": 0,
       "default": null,
       "generated": null,
+      "identity": null,
       "name": "user_id",
       "entityType": "columns",
+      "schema": "public",
       "table": "sessions"
     },
     {
-      "type": "integer",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
       "notNull": true,
-      "autoincrement": false,
+      "dimensions": 0,
       "default": null,
       "generated": null,
+      "identity": null,
       "name": "expires_at",
       "entityType": "columns",
+      "schema": "public",
       "table": "sessions"
     },
     {
-      "type": "integer",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
       "notNull": true,
-      "autoincrement": false,
-      "default": null,
+      "dimensions": 0,
+      "default": "now()",
       "generated": null,
+      "identity": null,
       "name": "created_at",
       "entityType": "columns",
+      "schema": "public",
       "table": "sessions"
     },
     {
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "uuidv7()",
       "generated": null,
+      "identity": null,
       "name": "id",
       "entityType": "columns",
+      "schema": "public",
       "table": "users"
     },
     {
       "type": "text",
+      "typeSchema": null,
       "notNull": true,
-      "autoincrement": false,
+      "dimensions": 0,
       "default": null,
       "generated": null,
+      "identity": null,
       "name": "nickname",
       "entityType": "columns",
+      "schema": "public",
       "table": "users"
     },
     {
       "type": "text",
+      "typeSchema": null,
       "notNull": true,
-      "autoincrement": false,
+      "dimensions": 0,
       "default": "'user'",
       "generated": null,
+      "identity": null,
       "name": "role",
       "entityType": "columns",
+      "schema": "public",
       "table": "users"
     },
     {
-      "type": "integer",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
       "notNull": true,
-      "autoincrement": false,
-      "default": null,
+      "dimensions": 0,
+      "default": "now()",
       "generated": null,
+      "identity": null,
       "name": "created_at",
       "entityType": "columns",
+      "schema": "public",
       "table": "users"
     },
     {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "provider_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "provider_user_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "oauth_accounts_provider_user_idx",
+      "entityType": "indexes",
+      "schema": "public",
+      "table": "oauth_accounts"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "user_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "provider_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "oauth_accounts_user_provider_idx",
+      "entityType": "indexes",
+      "schema": "public",
+      "table": "oauth_accounts"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "user_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "oauth_accounts_user_id_idx",
+      "entityType": "indexes",
+      "schema": "public",
+      "table": "oauth_accounts"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "family_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "refresh_tokens_family_id_idx",
+      "entityType": "indexes",
+      "schema": "public",
+      "table": "refresh_tokens"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "expires_at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "refresh_tokens_expires_at_idx",
+      "entityType": "indexes",
+      "schema": "public",
+      "table": "refresh_tokens"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "nickname",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "users_nickname_idx",
+      "entityType": "indexes",
+      "schema": "public",
+      "table": "users"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "created_at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "users_created_at_idx",
+      "entityType": "indexes",
+      "schema": "public",
+      "table": "users"
+    },
+    {
+      "nameExplicit": false,
       "columns": [
         "client_id"
       ],
+      "schemaTo": "public",
       "tableTo": "oauth_clients",
       "columnsTo": [
         "id"
       ],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
-      "nameExplicit": false,
-      "name": "fk_access_tokens_client_id_oauth_clients_id_fk",
+      "name": "access_tokens_client_id_oauth_clients_id_fkey",
       "entityType": "fks",
+      "schema": "public",
       "table": "access_tokens"
     },
     {
+      "nameExplicit": false,
       "columns": [
         "user_id"
       ],
+      "schemaTo": "public",
       "tableTo": "users",
       "columnsTo": [
         "id"
       ],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
-      "nameExplicit": false,
-      "name": "fk_access_tokens_user_id_users_id_fk",
+      "name": "access_tokens_user_id_users_id_fkey",
       "entityType": "fks",
+      "schema": "public",
       "table": "access_tokens"
     },
     {
+      "nameExplicit": false,
       "columns": [
         "client_id"
       ],
+      "schemaTo": "public",
       "tableTo": "oauth_clients",
       "columnsTo": [
         "id"
       ],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
-      "nameExplicit": false,
-      "name": "fk_authorization_codes_client_id_oauth_clients_id_fk",
+      "name": "authorization_codes_client_id_oauth_clients_id_fkey",
       "entityType": "fks",
+      "schema": "public",
       "table": "authorization_codes"
     },
     {
+      "nameExplicit": false,
       "columns": [
         "user_id"
       ],
+      "schemaTo": "public",
       "tableTo": "users",
       "columnsTo": [
         "id"
       ],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
-      "nameExplicit": false,
-      "name": "fk_authorization_codes_user_id_users_id_fk",
+      "name": "authorization_codes_user_id_users_id_fkey",
       "entityType": "fks",
+      "schema": "public",
       "table": "authorization_codes"
     },
     {
+      "nameExplicit": false,
       "columns": [
         "provider_id"
       ],
+      "schemaTo": "public",
       "tableTo": "auth_providers",
       "columnsTo": [
         "id"
       ],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
-      "nameExplicit": false,
-      "name": "fk_oauth_accounts_provider_id_auth_providers_id_fk",
+      "name": "oauth_accounts_provider_id_auth_providers_id_fkey",
       "entityType": "fks",
+      "schema": "public",
       "table": "oauth_accounts"
     },
     {
+      "nameExplicit": false,
       "columns": [
         "user_id"
       ],
+      "schemaTo": "public",
       "tableTo": "users",
       "columnsTo": [
         "id"
       ],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
-      "nameExplicit": false,
-      "name": "fk_oauth_accounts_user_id_users_id_fk",
+      "name": "oauth_accounts_user_id_users_id_fkey",
       "entityType": "fks",
+      "schema": "public",
       "table": "oauth_accounts"
     },
     {
+      "nameExplicit": false,
       "columns": [
         "client_id"
       ],
+      "schemaTo": "public",
       "tableTo": "oauth_clients",
       "columnsTo": [
         "id"
       ],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
-      "nameExplicit": false,
-      "name": "fk_refresh_tokens_client_id_oauth_clients_id_fk",
+      "name": "refresh_tokens_client_id_oauth_clients_id_fkey",
       "entityType": "fks",
+      "schema": "public",
       "table": "refresh_tokens"
     },
     {
+      "nameExplicit": false,
       "columns": [
         "user_id"
       ],
+      "schemaTo": "public",
       "tableTo": "users",
       "columnsTo": [
         "id"
       ],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
-      "nameExplicit": false,
-      "name": "fk_refresh_tokens_user_id_users_id_fk",
+      "name": "refresh_tokens_user_id_users_id_fkey",
       "entityType": "fks",
+      "schema": "public",
       "table": "refresh_tokens"
     },
     {
+      "nameExplicit": false,
       "columns": [
         "rotated_from_id"
       ],
+      "schemaTo": "public",
       "tableTo": "refresh_tokens",
       "columnsTo": [
         "id"
       ],
       "onUpdate": "NO ACTION",
       "onDelete": "SET NULL",
-      "nameExplicit": false,
-      "name": "fk_refresh_tokens_rotated_from_id_refresh_tokens_id_fk",
+      "name": "refresh_tokens_rotated_from_id_refresh_tokens_id_fkey",
       "entityType": "fks",
+      "schema": "public",
       "table": "refresh_tokens"
     },
     {
+      "nameExplicit": false,
       "columns": [
         "user_id"
       ],
+      "schemaTo": "public",
       "tableTo": "users",
       "columnsTo": [
         "id"
       ],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
-      "nameExplicit": false,
-      "name": "fk_sessions_user_id_users_id_fk",
+      "name": "sessions_user_id_users_id_fkey",
       "entityType": "fks",
+      "schema": "public",
       "table": "sessions"
     },
     {
@@ -773,7 +1144,8 @@
         "id"
       ],
       "nameExplicit": false,
-      "name": "access_tokens_pk",
+      "name": "access_tokens_pkey",
+      "schema": "public",
       "table": "access_tokens",
       "entityType": "pks"
     },
@@ -782,7 +1154,8 @@
         "id"
       ],
       "nameExplicit": false,
-      "name": "auth_providers_pk",
+      "name": "auth_providers_pkey",
+      "schema": "public",
       "table": "auth_providers",
       "entityType": "pks"
     },
@@ -791,7 +1164,8 @@
         "id"
       ],
       "nameExplicit": false,
-      "name": "authorization_codes_pk",
+      "name": "authorization_codes_pkey",
+      "schema": "public",
       "table": "authorization_codes",
       "entityType": "pks"
     },
@@ -800,7 +1174,8 @@
         "id"
       ],
       "nameExplicit": false,
-      "name": "oauth_accounts_pk",
+      "name": "oauth_accounts_pkey",
+      "schema": "public",
       "table": "oauth_accounts",
       "entityType": "pks"
     },
@@ -809,7 +1184,8 @@
         "id"
       ],
       "nameExplicit": false,
-      "name": "oauth_clients_pk",
+      "name": "oauth_clients_pkey",
+      "schema": "public",
       "table": "oauth_clients",
       "entityType": "pks"
     },
@@ -818,7 +1194,8 @@
         "id"
       ],
       "nameExplicit": false,
-      "name": "refresh_tokens_pk",
+      "name": "refresh_tokens_pkey",
+      "schema": "public",
       "table": "refresh_tokens",
       "entityType": "pks"
     },
@@ -827,7 +1204,8 @@
         "id"
       ],
       "nameExplicit": false,
-      "name": "sessions_pk",
+      "name": "sessions_pkey",
+      "schema": "public",
       "table": "sessions",
       "entityType": "pks"
     },
@@ -836,168 +1214,74 @@
         "id"
       ],
       "nameExplicit": false,
-      "name": "users_pk",
+      "name": "users_pkey",
+      "schema": "public",
       "table": "users",
       "entityType": "pks"
     },
     {
-      "columns": [
-        {
-          "value": "provider_id",
-          "isExpression": false
-        },
-        {
-          "value": "provider_user_id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": true,
-      "where": null,
-      "origin": "manual",
-      "name": "oauth_accounts_provider_user_idx",
-      "entityType": "indexes",
-      "table": "oauth_accounts"
-    },
-    {
-      "columns": [
-        {
-          "value": "user_id",
-          "isExpression": false
-        },
-        {
-          "value": "provider_id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": true,
-      "where": null,
-      "origin": "manual",
-      "name": "oauth_accounts_user_provider_idx",
-      "entityType": "indexes",
-      "table": "oauth_accounts"
-    },
-    {
-      "columns": [
-        {
-          "value": "user_id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "name": "oauth_accounts_user_id_idx",
-      "entityType": "indexes",
-      "table": "oauth_accounts"
-    },
-    {
-      "columns": [
-        {
-          "value": "family_id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "name": "refresh_tokens_family_id_idx",
-      "entityType": "indexes",
-      "table": "refresh_tokens"
-    },
-    {
-      "columns": [
-        {
-          "value": "expires_at",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "name": "refresh_tokens_expires_at_idx",
-      "entityType": "indexes",
-      "table": "refresh_tokens"
-    },
-    {
-      "columns": [
-        {
-          "value": "nickname",
-          "isExpression": false
-        }
-      ],
-      "isUnique": true,
-      "where": null,
-      "origin": "manual",
-      "name": "users_nickname_idx",
-      "entityType": "indexes",
-      "table": "users"
-    },
-    {
-      "columns": [
-        {
-          "value": "created_at",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "name": "users_created_at_idx",
-      "entityType": "indexes",
-      "table": "users"
-    },
-    {
+      "nameExplicit": false,
       "columns": [
         "token_hash"
       ],
-      "nameExplicit": false,
-      "name": "access_tokens_token_hash_unique",
-      "entityType": "uniques",
-      "table": "access_tokens"
+      "nullsNotDistinct": false,
+      "name": "access_tokens_token_hash_key",
+      "schema": "public",
+      "table": "access_tokens",
+      "entityType": "uniques"
     },
     {
+      "nameExplicit": false,
       "columns": [
         "code_hash"
       ],
-      "nameExplicit": false,
-      "name": "authorization_codes_code_hash_unique",
-      "entityType": "uniques",
-      "table": "authorization_codes"
+      "nullsNotDistinct": false,
+      "name": "authorization_codes_code_hash_key",
+      "schema": "public",
+      "table": "authorization_codes",
+      "entityType": "uniques"
     },
     {
+      "nameExplicit": false,
       "columns": [
         "token_hash"
       ],
-      "nameExplicit": false,
-      "name": "refresh_tokens_token_hash_unique",
-      "entityType": "uniques",
-      "table": "refresh_tokens"
+      "nullsNotDistinct": false,
+      "name": "refresh_tokens_token_hash_key",
+      "schema": "public",
+      "table": "refresh_tokens",
+      "entityType": "uniques"
     },
     {
+      "nameExplicit": false,
       "columns": [
         "token_hash"
       ],
-      "nameExplicit": false,
-      "name": "sessions_token_hash_unique",
-      "entityType": "uniques",
-      "table": "sessions"
+      "nullsNotDistinct": false,
+      "name": "sessions_token_hash_key",
+      "schema": "public",
+      "table": "sessions",
+      "entityType": "uniques"
     },
     {
       "value": "\"id\" in ('anonymous', 'twitch')",
       "name": "auth_providers_id_check",
       "entityType": "checks",
+      "schema": "public",
       "table": "auth_providers"
     },
     {
       "value": "\"type\" in ('anonymous', 'oauth')",
       "name": "auth_providers_type_check",
       "entityType": "checks",
+      "schema": "public",
       "table": "auth_providers"
     },
     {
       "value": "\"role\" in ('user', 'admin')",
       "name": "users_role_check",
       "entityType": "checks",
+      "schema": "public",
       "table": "users"
     }
   ],

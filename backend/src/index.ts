@@ -2,8 +2,9 @@ import { Hono } from 'hono'
 import { logger } from 'hono/logger'
 import { secureHeaders } from 'hono/secure-headers'
 import { cors } from 'hono/cors'
+import { createMiddleware } from 'hono/factory'
 import type { AppContext } from './types'
-import { createDb } from './db/client'
+import { createHttpDb, createWsDb } from './db/client'
 import { auth } from './routes/auth'
 import { oauth } from './routes/oauth'
 import { admin } from './routes/admin'
@@ -12,6 +13,15 @@ import { getAllowedOrigins, isOriginAllowed } from './lib/origins'
 import { requireTrustedOrigin } from './middleware/csrf'
 
 const app = new Hono<AppContext>()
+const injectDatabaseClients = createMiddleware<AppContext>(async (context, next) => {
+  const dbHttp = createHttpDb(context.env.DATABASE_URL)
+  const dbWs = createWsDb(context.env.DATABASE_URL)
+
+  context.set('dbHttp', dbHttp)
+  context.set('dbWs', dbWs)
+
+  await next()
+})
 
 // Global middlewares
 app.use(logger())
@@ -48,16 +58,8 @@ app.use(
   }),
 )
 
-app.use(requireTrustedOrigin())
-
-// Initialize database middleware
-app.use(async (context, next) => {
-  const db = createDb(context.env.DB)
-
-  context.set('db', db)
-
-  await next()
-})
+app.use(requireTrustedOrigin)
+app.use(injectDatabaseClients)
 
 // Health check
 app.get('/', (context) => context.json({
@@ -86,8 +88,8 @@ app.onError((err, context) => {
 })
 
 async function runScheduledCleanup(env: Env): Promise<void> {
-  const db = createDb(env.DB)
-  const result = await cleanupExpiredAuthData(db)
+  const dbHttp = createHttpDb(env.DATABASE_URL)
+  const result = await cleanupExpiredAuthData(dbHttp)
 
   // oxlint-disable-next-line no-console
   console.log('Scheduled cleanup completed', result)

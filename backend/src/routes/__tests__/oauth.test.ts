@@ -72,7 +72,8 @@ function createTestApp(
 
   // Mock database middleware
   app.use('*', async (context, next) => {
-    context.set('db', mockDb as never)
+    context.set('dbHttp', mockDb as never)
+    context.set('dbWs', mockDb as never)
     context.env = {
       SECURITY_STRICT_OAUTH21: 'false',
       ...envOverrides,

@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
 import type { Database } from '../db/client'
 import { sessions } from '../db/schema'
-import { generateId, generateRandomString, hashString, createExpirationDate } from './crypto'
+import { generateRandomString, hashString, createExpirationDate } from './crypto'
 
 const SESSION_DURATION_DAYS = 30
 
@@ -20,17 +20,26 @@ interface SessionResult {
 async function createSession(db: Database, userId: string): Promise<SessionResult> {
   const sessionToken = generateRandomString(32)
   const tokenHash = await hashString(sessionToken)
-  const sessionId = generateId()
   const expiresAt = createExpirationDate(SESSION_DURATION_DAYS)
 
-  await db
+  const insertedSessions = await db
     .insert(sessions)
     .values({
-      id: sessionId,
       tokenHash,
       userId,
       expiresAt,
     })
+    .returning({
+      id: sessions.id,
+    })
+
+  const [insertedSession] = insertedSessions
+
+  if (insertedSession === undefined) {
+    throw new Error('Failed to create session')
+  }
+
+  const sessionId = insertedSession.id
 
   return { sessionToken, sessionId, expiresAt }
 }

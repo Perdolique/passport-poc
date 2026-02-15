@@ -22,7 +22,7 @@
     "eslint-config-greenpie": "15.0.1-19",
     "husky": "9.1.7",
     "oxlint": "1.47.0",
-    "oxlint-tsgolint": "0.11.5",
+    "oxlint-tsgolint": "0.13.0",
     "taze": "19.9.2"
   }
 }

@@ -11,10 +11,20 @@ export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig(event)
   const accessToken = getCookie(event, ACCESS_TOKEN_COOKIE)
   const cookieHeader = getHeader(event, 'cookie')
+  const originHeader = getHeader(event, 'origin')
+  const refererHeader = getHeader(event, 'referer')
   const headers: Record<string, string> = {}
 
   if (cookieHeader !== null && cookieHeader !== undefined && cookieHeader !== '') {
     headers.cookie = cookieHeader
+  }
+
+  if (originHeader !== null && originHeader !== undefined && originHeader !== '') {
+    headers.origin = originHeader
+  }
+
+  if (refererHeader !== null && refererHeader !== undefined && refererHeader !== '') {
+    headers.referer = refererHeader
   }
 
   if (accessToken !== undefined && accessToken !== null && accessToken !== '') {

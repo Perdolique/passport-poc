@@ -1,8 +1,7 @@
 import { eq } from 'drizzle-orm'
-import type { Database } from '../db/client'
+import type { Database, WsDatabase } from '../db/client'
 import { oauthAccounts } from '../db/schema'
 import { AccountLinkError } from './account-link-error'
-import { generateId } from './crypto'
 import type { AuthProviderId } from '../types'
 import { insertUserWithGeneratedNickname } from './nickname'
 
@@ -18,13 +17,18 @@ interface OAuthAccountData {
  * Handle OAuth login/register flow
  * If account exists, updates tokens and returns existing user ID
  * If account doesn't exist, creates new user and account
- * @param db - Database instance
+ * @param dbHttp - HTTP database instance
+ * @param dbWs - WebSocket database instance for transactions
  * @param accountData - OAuth account data
  * @returns User ID (existing or newly created)
  */
-async function handleOAuthLogin(db: Database, accountData: OAuthAccountData): Promise<string> {
+async function handleOAuthLogin(
+  dbHttp: Database,
+  dbWs: WsDatabase,
+  accountData: OAuthAccountData
+): Promise<string> {
   // Check if OAuth account already exists
-  const existingAccount = await db.query.oauthAccounts.findFirst({
+  const existingAccount = await dbHttp.query.oauthAccounts.findFirst({
     where: {
       providerId: accountData.providerId,
       providerUserId: accountData.providerUserId,
@@ -33,7 +37,7 @@ async function handleOAuthLogin(db: Database, accountData: OAuthAccountData): Pr
 
   if (existingAccount !== undefined && existingAccount !== null) {
     // Update tokens
-    await db
+    await dbHttp
       .update(oauthAccounts)
       .set({
         providerDisplayName: accountData.providerDisplayName,
@@ -47,18 +51,15 @@ async function handleOAuthLogin(db: Database, accountData: OAuthAccountData): Pr
   }
 
   // Create new user and OAuth account
-  return db.transaction(async (tx) => {
-    const userId = generateId()
-
-    await insertUserWithGeneratedNickname(tx, userId)
+  return dbWs.transaction(async (tx) => {
+    const createdUser = await insertUserWithGeneratedNickname(tx)
 
     await tx.insert(oauthAccounts).values({
-      id: generateId(),
       ...accountData,
-      userId,
+      userId: createdUser.id,
     })
 
-    return userId
+    return createdUser.id
   })
 }
 
@@ -103,7 +104,6 @@ async function handleOAuthLink(
   } else {
     // Link account to current user
     await db.insert(oauthAccounts).values({
-      id: generateId(),
       ...accountData,
       userId,
     })

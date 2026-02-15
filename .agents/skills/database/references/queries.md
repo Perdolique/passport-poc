@@ -2,37 +2,37 @@
 
 Common query patterns used in Passport backend.
 
-## Provider Availability Check
+## Driver split (important)
 
-Used before starting auth flows (anonymous, Twitch, etc.).
+- Use `dbHttp` (`neon-http`) for regular CRUD queries.
+- Use `dbWs` (`neon-serverless` WebSocket) only for interactive `transaction(...)` flows.
+
+## Provider availability check
 
 ```ts
-const provider = await db.query.authProviders.findFirst({
+const provider = await dbHttp.query.authProviders.findFirst({
   where: { id: providerId },
 })
 
 const isActive = provider?.isActive ?? false
 ```
 
-## Session Creation (Store Hash Only)
-
-Never store plaintext session token.
+## Session creation (store hash only, DB-generated UUID)
 
 ```ts
-await db.insert(sessions).values({
-  id: sessionId,
+const insertedSessions = await dbHttp.insert(sessions).values({
   tokenHash,
   userId,
   expiresAt,
+}).returning({
+  id: sessions.id,
 })
 ```
 
-## Session Validation With User Relation
-
-Load user and linked OAuth accounts in one query.
+## Session validation with user relation
 
 ```ts
-const session = await db.query.sessions.findFirst({
+const session = await dbHttp.query.sessions.findFirst({
   where: { tokenHash },
   with: {
     user: {
@@ -46,18 +46,18 @@ const session = await db.query.sessions.findFirst({
 })
 ```
 
-If expired, delete it immediately:
+If expired, delete immediately:
 
 ```ts
-await db.delete(sessions).where(eq(sessions.id, session.id))
+await dbHttp.delete(sessions).where(eq(sessions.id, session.id))
 ```
 
-## OAuth Account Link/Login Pattern
+## OAuth account login/link pattern
 
-Use composite key (`provider_id`, `provider_user_id`) to detect existing external account.
+Find existing provider link by composite key:
 
 ```ts
-const existingAccount = await db.query.oauthAccounts.findFirst({
+const existingAccount = await dbHttp.query.oauthAccounts.findFirst({
   where: {
     providerId: accountData.providerId,
     providerUserId: accountData.providerUserId,
@@ -65,17 +65,14 @@ const existingAccount = await db.query.oauthAccounts.findFirst({
 })
 ```
 
-Then:
+If account does not exist, create user + oauth account in `dbWs.transaction(...)`.
 
-- update tokens when account already exists
-- insert new `oauth_accounts` row when no link exists
-
-## Admin User List / Search
+## Admin user list/search
 
 Recent users:
 
 ```ts
-await db
+await dbHttp
   .select({
     id: users.id,
     nickname: users.nickname,
@@ -87,10 +84,10 @@ await db
   .limit(10)
 ```
 
-Nickname search:
+Case-insensitive nickname search on Postgres:
 
 ```ts
-await db
+await dbHttp
   .select({
     id: users.id,
     nickname: users.nickname,
@@ -98,18 +95,17 @@ await db
     createdAt: users.createdAt,
   })
   .from(users)
-  .where(like(users.nickname, `%${normalizedQuery}%`))
+  .where(ilike(users.nickname, `%${normalizedQuery}%`))
   .orderBy(desc(users.createdAt), desc(users.id))
   .limit(10)
 ```
 
-## OAuth2 Authorization Code Flow
+## OAuth2 authorization code flow
 
-Store only hashed authorization codes and delete code after use.
+Store only hashed authorization codes:
 
 ```ts
-await db.insert(authorizationCodes).values({
-  id: generateId(),
+await dbHttp.insert(authorizationCodes).values({
   codeHash,
   clientId,
   userId,
@@ -121,35 +117,36 @@ await db.insert(authorizationCodes).values({
 })
 ```
 
+Delete code after use:
+
 ```ts
-await db.delete(authorizationCodes).where(eq(authorizationCodes.id, authCode.id))
+await dbHttp.delete(authorizationCodes).where(eq(authorizationCodes.id, authCode.id))
 ```
 
-## OAuth2 Access/Refresh Tokens
+## OAuth2 access/refresh tokens
 
-Tokens are stored as hashes in both tables:
+Tokens are stored as hashes:
 
 - `access_tokens.token_hash`
 - `refresh_tokens.token_hash`
 
-Refresh flow pattern:
+Refresh flow:
 
-1. Find refresh token by hash.
-2. Ensure `storedToken.clientId` matches requesting client.
-3. Delete expired refresh token.
-4. Insert a new access token row.
+1. Find refresh token by hash using `dbHttp`.
+2. Ensure token belongs to requesting client.
+3. If token is revoked, revoke family and invalidate client/user access tokens.
+4. Rotate tokens inside `dbWs.transaction(...)`.
 
-## OAuth Client Redirect URIs
+## OAuth client redirect URIs
 
-`oauth_clients.redirect_uris` is stored as serialized JSON (`TEXT`).
+`oauth_clients.redirect_uris` is stored as serialized JSON (`TEXT`):
 
-- serialize when writing (`JSON.stringify(redirectUris)`)
-- parse and validate when reading (`JSON.parse(...)` + schema validation)
+- serialize on write (`JSON.stringify(redirectUris)`)
+- parse/validate on read (`JSON.parse(...)` + valibot schema)
 
-## Anonymous Status Derivation
+## Anonymous status derivation
 
-Do not query `users.is_anonymous` (column does not exist).
-Anonymous status is derived from relation data:
+Do not query `users.is_anonymous` (column does not exist):
 
 ```ts
 const isAnonymous = !user.oauthAccounts || user.oauthAccounts.length === 0

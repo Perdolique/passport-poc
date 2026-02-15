@@ -1,26 +1,35 @@
 import { defineConfig } from 'drizzle-kit'
+import { existsSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-if (process.env.CLOUDFLARE_ACCOUNT_ID === undefined) {
-  throw new Error('CLOUDFLARE_ACCOUNT_ID is not defined in environment variables')
+const currentDirectory = dirname(
+  fileURLToPath(import.meta.url)
+)
+
+if (typeof process.loadEnvFile === 'function') {
+  const backendEnvPath = resolve(currentDirectory, '.env')
+  const rootEnvPath = resolve(currentDirectory, '../.env')
+
+  if (existsSync(backendEnvPath)) {
+    process.loadEnvFile(backendEnvPath)
+  }
+
+  if (existsSync(rootEnvPath)) {
+    process.loadEnvFile(rootEnvPath)
+  }
 }
 
-if (process.env.CLOUDFLARE_DATABASE_ID === undefined) {
-  throw new Error('CLOUDFLARE_DATABASE_ID is not defined in environment variables')
-}
-
-if (process.env.CLOUDFLARE_D1_TOKEN === undefined) {
-  throw new Error('CLOUDFLARE_D1_TOKEN is not defined in environment variables')
+if (process.env.DATABASE_URL === undefined) {
+  throw new Error('DATABASE_URL is not defined in environment variables')
 }
 
 export default defineConfig({
-  dialect: 'sqlite',
-  driver: 'd1-http',
+  dialect: 'postgresql',
   out: './migrations',
   schema: './src/db/schema.ts',
 
   dbCredentials: {
-    accountId: process.env.CLOUDFLARE_ACCOUNT_ID,
-    databaseId: process.env.CLOUDFLARE_DATABASE_ID,
-    token: process.env.CLOUDFLARE_D1_TOKEN,
+    url: process.env.DATABASE_URL,
   },
 })

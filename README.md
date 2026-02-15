@@ -6,7 +6,7 @@ Authentication microservice for the Passport project. This is a monorepo contain
 
 ```text
 passport/
-├── backend/         # Cloudflare Workers backend (Hono + D1 + Drizzle)
+├── backend/         # Cloudflare Workers backend (Hono + Neon Postgres + Drizzle)
 ├── frontend/        # Passport Nuxt 4 frontend application
 └── test-app/        # Nuxt 4 OAuth consumer test application
 ```
@@ -15,7 +15,7 @@ passport/
 
 ### Prerequisites
 
-- Node.js 20+
+- Node.js 24+
 - pnpm
 - Cloudflare account (for backend deployment)
 
@@ -60,7 +60,7 @@ Authentication microservice built with Cloudflare Workers.
 - 🏷️ Auto-generated user nicknames
 - 👑 Admin panel for authentication provider, OAuth client, and user management (including user deletion)
 
-**Tech Stack:** Cloudflare Workers, Hono, D1 (SQLite), Drizzle ORM
+**Tech Stack:** Cloudflare Workers, Hono, Neon Postgres 18, Drizzle ORM
 
 👉 See [backend/README.md](backend/README.md) for detailed API documentation and setup instructions.
 
@@ -98,11 +98,9 @@ pnpm lint             # Run oxlint code quality checks
 ### Database Commands
 
 ```bash
-pnpm --filter backend db:generate      # Generate migrations from schema changes
-pnpm --filter backend db:migrate:local # Apply migrations to local D1
-pnpm --filter backend db:migrate       # Apply migrations (production)
-pnpm --filter backend db:studio        # Open Drizzle Studio GUI (remote config)
-pnpm --filter backend db:studio:local  # Open Drizzle Studio GUI (local config)
+pnpm --filter backend db:generate # Generate migrations from schema changes
+pnpm --filter backend db:migrate  # Apply migrations
+pnpm --filter backend db:studio   # Open Drizzle Studio GUI
 ```
 
 ### Frontend Commands
@@ -123,11 +121,11 @@ pnpm dev:test-app     # Start test-app dev server
    - `pnpm dev:backend` (backend)
    - `pnpm dev:frontend` (Passport UI)
 2. Create OAuth client in Passport admin (`http://localhost:1487/admin/oauth-clients`):
-   - `id`: `test-app-local`
+   - `id`: generated automatically by Passport
    - `redirect URI`: `http://localhost:1488/api/auth/callback`
-3. Copy the generated secret shown immediately after client creation.
-4. Start test-app with this secret:
-   - `NUXT_PASSPORT_CLIENT_SECRET=<generated-secret> pnpm dev:test-app`
+3. Copy both values shown after client creation: generated `client.id` and `clientSecret`.
+4. Start test-app with client ID and secret:
+   - `NUXT_PASSPORT_CLIENT_ID=<client-id> NUXT_PASSPORT_CLIENT_SECRET=<generated-secret> pnpm dev:test-app`
 5. Open `http://localhost:1488` (or any internal test-app path like `http://localhost:1488/?from=abc`).
 6. Click `SIGN IN WITH PASSPORT`.
 7. Complete login in Passport UI.
@@ -144,6 +142,9 @@ TWITCH_CLIENT_SECRET=your_twitch_client_secret
 
 # Session Secret
 SESSION_SECRET=generate_a_random_32_char_string_here
+
+# Neon PostgreSQL
+DATABASE_URL=postgresql://user:password@your-neon-host/your_database?sslmode=require
 ```
 
 Backend non-secret runtime variables are configured in `backend/wrangler.jsonc`:
@@ -156,6 +157,8 @@ Backend non-secret runtime variables are configured in `backend/wrangler.jsonc`:
   "SECURITY_STRICT_OAUTH21": "false"
 }
 ```
+
+Sensitive runtime values such as `DATABASE_URL`, `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`, and `SESSION_SECRET` are loaded from `.env` in local development and from Worker secrets in production.
 
 See `backend/README.md` and `frontend/README.md` for full configuration details.
 

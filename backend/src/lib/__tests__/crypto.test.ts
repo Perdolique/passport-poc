@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
   generateRandomString,
-  generateId,
   hashString,
   generateCodeVerifier,
   generateCodeChallenge,
@@ -25,20 +24,6 @@ describe(generateRandomString, () => {
   it('should only contain valid hex characters', () => {
     const result = generateRandomString(32)
     expect(result).toMatch(/^[0-9a-f]+$/)
-  })
-})
-
-describe(generateId, () => {
-  it('should generate a valid UUID v4 format', () => {
-    const result = generateId()
-    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-    expect(result).toMatch(uuidRegex)
-  })
-
-  it('should generate unique IDs', () => {
-    const id1 = generateId()
-    const id2 = generateId()
-    expect(id1).not.toBe(id2)
   })
 })
 

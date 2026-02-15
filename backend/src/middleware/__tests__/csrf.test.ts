@@ -15,7 +15,7 @@ function createTestApp() {
     await next()
   })
 
-  app.use(requireTrustedOrigin())
+  app.use(requireTrustedOrigin)
 
   app.get('/state', (context) => context.json({ ok: true }))
   app.post('/state', (context) => context.json({ ok: true }))

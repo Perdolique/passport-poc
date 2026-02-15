@@ -78,6 +78,16 @@ export default defineEventHandler(async (event: H3Event) => {
     headers['content-type'] = contentType
   }
 
+  const origin = getHeader(event, 'origin')
+  if (origin !== null && origin !== undefined && origin !== '') {
+    headers.origin = origin
+  }
+
+  const referer = getHeader(event, 'referer')
+  if (referer !== null && referer !== undefined && referer !== '') {
+    headers.referer = referer
+  }
+
   // Read body for non-GET requests
   // oxlint-disable-next-line init-declarations
   let body: BodyInit | undefined

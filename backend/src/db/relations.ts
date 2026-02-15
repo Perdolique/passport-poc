@@ -103,21 +103,21 @@ export const relations = defineRelations(schema, (r) => {return {
     // One-to-many: A client can have multiple authorization codes
     // Example: Multiple users authorizing the same external service
     authorizationCodes: r.many.authorizationCodes({
-      from: r.oauthClients.id,
+      from: r.oauthClients.clientId,
       to: r.authorizationCodes.clientId,
     }),
 
     // One-to-many: A client can have multiple access tokens
     // Example: Tokens for different users or multiple active tokens per user
     accessTokens: r.many.accessTokens({
-      from: r.oauthClients.id,
+      from: r.oauthClients.clientId,
       to: r.accessTokens.clientId,
     }),
 
     // One-to-many: A client can have multiple refresh tokens
     // Example: Long-lived tokens for different users
     refreshTokens: r.many.refreshTokens({
-      from: r.oauthClients.id,
+      from: r.oauthClients.clientId,
       to: r.refreshTokens.clientId,
     }),
   },
@@ -131,7 +131,7 @@ export const relations = defineRelations(schema, (r) => {return {
     // Allows identifying which external service requested authorization
     client: r.one.oauthClients({
       from: r.authorizationCodes.clientId,
-      to: r.oauthClients.id,
+      to: r.oauthClients.clientId,
     }),
 
     // Many-to-one: Each authorization code is issued for exactly one user
@@ -151,7 +151,7 @@ export const relations = defineRelations(schema, (r) => {return {
     // Allows identifying which external service is making API requests
     client: r.one.oauthClients({
       from: r.accessTokens.clientId,
-      to: r.oauthClients.id,
+      to: r.oauthClients.clientId,
     }),
 
     // Many-to-one: Each access token is issued for exactly one user
@@ -171,7 +171,7 @@ export const relations = defineRelations(schema, (r) => {return {
     // Allows identifying which external service is refreshing access
     client: r.one.oauthClients({
       from: r.refreshTokens.clientId,
-      to: r.oauthClients.id,
+      to: r.oauthClients.clientId,
     }),
 
     // Many-to-one: Each refresh token is issued for exactly one user

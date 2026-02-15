@@ -1,4 +1,3 @@
-import type { Database } from '../db/client'
 import { users } from '../db/schema'
 import { customAlphabet } from 'nanoid'
 
@@ -8,7 +7,21 @@ const NICKNAME_SUFFIX_LOWERCASE = 'abcdefghijklmnopqrstuvwxyz'
 const NICKNAME_SUFFIX_ALPHABET = NICKNAME_SUFFIX_NUMBERS + NICKNAME_SUFFIX_LOWERCASE
 const NICKNAME_SUFFIX_LENGTH = 5
 const generateNicknameSuffix = customAlphabet(NICKNAME_SUFFIX_ALPHABET, NICKNAME_SUFFIX_LENGTH)
-type NicknameInsertDb = Pick<Database, 'insert'>
+interface CreatedUser {
+  id: string;
+  nickname: string;
+}
+
+interface NicknameInsertDb {
+  insert: (table: typeof users) => {
+    values: (values: { nickname: string }) => {
+      returning: (_selection: {
+        id: typeof users.id;
+        nickname: typeof users.nickname;
+      }) => Promise<CreatedUser[]>;
+    };
+  };
+}
 
 const ADJECTIVES = [
   'brisk',
@@ -86,22 +99,31 @@ function isNicknameUniqueConstraintError(error: unknown): boolean {
   const messages = collectErrorMessages(error)
 
   return messages.some((message) =>
-    message.includes('UNIQUE constraint failed: users.nickname')
+    message.includes('UNIQUE constraint failed: users.nickname') ||
+    message.includes('duplicate key value violates unique constraint') ||
+    message.includes('users_nickname_idx')
   )
 }
 
-async function insertUserWithGeneratedNickname(db: NicknameInsertDb, userId: string): Promise<string> {
+async function insertUserWithGeneratedNickname(db: NicknameInsertDb): Promise<CreatedUser> {
   for (let attempt = 0; attempt < MAX_NICKNAME_GENERATION_ATTEMPTS; attempt += 1) {
     const nickname = generateNicknameCandidate()
 
     try {
       // oxlint-disable-next-line no-await-in-loop
-      await db.insert(users).values({
-        id: userId,
+      const insertedUsers = await db.insert(users).values({
         nickname,
+      }).returning({
+        id: users.id,
+        nickname: users.nickname,
       })
+      const [createdUser] = insertedUsers
 
-      return nickname
+      if (createdUser !== undefined) {
+        return createdUser
+      }
+
+      throw new Error('Failed to create user')
     } catch (error) {
       if (!isNicknameUniqueConstraintError(error)) {
         throw error

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createSession, validateSessionToken, deleteSession } from '../session'
 import type { Database } from '../../db/client'
-import { generateRandomString, hashString, generateId, createExpirationDate } from '../crypto'
+import { generateRandomString, hashString, createExpirationDate } from '../crypto'
 
 vi.mock('../crypto', async () => {
   const actual = await vi.importActual('../crypto')
@@ -10,7 +10,6 @@ vi.mock('../crypto', async () => {
     ...actual,
     generateRandomString: vi.fn(),
     hashString: vi.fn(),
-    generateId: vi.fn(),
     createExpirationDate: vi.fn(),
   }
 })
@@ -23,7 +22,11 @@ describe('session', () => {
 
   beforeEach(() => {
     mockInsert = vi.fn().mockReturnValue({
-      values: vi.fn().mockResolvedValue(null),
+      values: vi.fn().mockReturnValue({
+        returning: vi.fn().mockResolvedValue([{
+          id: 'session-123',
+        }]),
+      }),
     })
     mockDelete = vi.fn().mockReturnValue({
       where: vi.fn().mockResolvedValue(null),
@@ -48,7 +51,6 @@ describe('session', () => {
       const userId = 'user-123'
       vi.mocked(generateRandomString).mockReturnValue('token-abc')
       vi.mocked(hashString).mockResolvedValue('hash-abc')
-      vi.mocked(generateId).mockReturnValue('session-123')
 
       const mockDate = new Date('2026-03-04T00:00:00Z')
 

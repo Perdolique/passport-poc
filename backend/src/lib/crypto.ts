@@ -10,13 +10,6 @@ function generateRandomString(length: number): string {
 }
 
 /**
- * Generate a random UUID v4
- */
-function generateId(): string {
-  return crypto.randomUUID()
-}
-
-/**
  * Hash a string using SHA-256
  */
 async function hashString(input: string): Promise<string> {
@@ -136,7 +129,6 @@ function createExpirationDate(days: number): Date {
 
 export {
   generateRandomString,
-  generateId,
   hashString,
   verifyHash,
   generateCodeVerifier,

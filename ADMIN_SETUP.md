@@ -24,7 +24,7 @@ Since all users are created with `role = 'user'` by default, you need to manuall
 1. Start Drizzle Studio:
 
    ```bash
-   pnpm db:studio --config=drizzle.local.config.ts
+   pnpm --filter backend db:studio
    ```
 
 2. Open `http://localhost:4983` in your browser
@@ -39,11 +39,11 @@ Since all users are created with `role = 'user'` by default, you need to manuall
 
 ### Option 2: Using SQL (Production)
 
-For production D1 database on Cloudflare:
+For Neon PostgreSQL:
 
 ```bash
-# Via wrangler CLI
-wrangler d1 execute DB --command="UPDATE users SET role = 'admin' WHERE id = 'YOUR-USER-ID'"
+# Example with psql
+psql "$DATABASE_URL" -c "UPDATE users SET role = 'admin' WHERE id = 'YOUR-USER-ID'"
 ```
 
 ### Option 3: Custom Migration (Advanced)
@@ -51,7 +51,7 @@ wrangler d1 execute DB --command="UPDATE users SET role = 'admin' WHERE id = 'YO
 You can create a custom migration to promote a specific user to admin:
 
 ```bash
-pnpm db:generate --custom --name promote_admin
+pnpm --filter backend db:generate --custom --name promote_admin
 ```
 
 Then edit the generated `migration.sql`:
@@ -60,7 +60,7 @@ Then edit the generated `migration.sql`:
 UPDATE users SET role = 'admin' WHERE id = 'YOUR-USER-ID';
 ```
 
-Apply with `pnpm db:migrate:local` (local) or `pnpm db:migrate` (production).
+Apply with `pnpm --filter backend db:migrate`.
 
 ## Finding Your User ID
 

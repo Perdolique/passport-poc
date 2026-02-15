@@ -4,7 +4,7 @@
 
 Authentication service for the Passport project. This is a monorepo containing:
 
-- **backend/** - Cloudflare Workers authentication microservice (Hono + D1 + Drizzle)
+- **backend/** - Cloudflare Workers authentication microservice (Hono + Neon Postgres + Drizzle)
 - **frontend/** - Nuxt 4 web application
 - **test-app/** - Nuxt 4 OAuth consumer test application
 
@@ -19,7 +19,7 @@ All generated code, comments, documentation, commit messages, and any other cont
 - **Runtime**: Cloudflare Workers
 - **Language**: TypeScript (strict mode, ESNext target)
 - **Framework**: Hono (lightweight web framework)
-- **Database**: Cloudflare D1 (SQLite)
+- **Database**: Neon PostgreSQL 18
 - **ORM**: Drizzle ORM (beta version with relational queries)
 - **Auth**: Role-based access control (user/admin roles) and third-party OAuth client support
 
@@ -53,11 +53,9 @@ pnpm test:typecheck   # Run TypeScript type checking for all packages
 pnpm lint             # Run oxlint code quality checks
 
 # Database (backend)
-pnpm --filter backend db:generate      # Generate migrations
-pnpm --filter backend db:migrate:local # Run migrations on local D1
-pnpm --filter backend db:migrate       # Run migrations (production)
-pnpm --filter backend db:studio        # Open Drizzle Studio
-pnpm --filter backend db:studio:local  # Open Drizzle Studio (local config)
+pnpm --filter backend db:generate # Generate migrations
+pnpm --filter backend db:migrate  # Run migrations
+pnpm --filter backend db:studio   # Open Drizzle Studio
 ```
 
 ## Workflow

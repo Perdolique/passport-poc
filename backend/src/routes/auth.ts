@@ -2,7 +2,7 @@
 import { Hono } from 'hono'
 import type { AppContext } from '../types'
 
-import { generateId, generateRandomString, generateCodeVerifier, generateCodeChallenge } from '../lib/crypto'
+import { generateRandomString, generateCodeVerifier, generateCodeChallenge } from '../lib/crypto'
 import { buildTwitchAuthUrl, exchangeTwitchCode, getTwitchUser } from '../lib/twitch'
 import { createSession, validateSessionToken, deleteSession } from '../lib/session'
 import { insertUserWithGeneratedNickname, NicknameGenerationError } from '../lib/nickname'
@@ -140,7 +140,7 @@ auth.get('/login', (context) => {
  * Create an anonymous user account and session
  */
 auth.post('/anonymous', async (context) => {
-  const db = context.get('db')
+  const db = context.get('dbHttp')
 
   // Check if anonymous auth is enabled
   if (!(await isProviderActive(db, 'anonymous'))) {
@@ -148,16 +148,21 @@ auth.post('/anonymous', async (context) => {
   }
 
   // Create anonymous user
-  const userId = generateId()
+  let userId: string | null = null
 
   try {
-    await insertUserWithGeneratedNickname(db, userId)
+    const createdUser = await insertUserWithGeneratedNickname(db)
+    userId = createdUser.id
   } catch (error) {
     if (error instanceof NicknameGenerationError) {
       return context.json({ error: 'Failed to generate nickname' }, 500)
     }
 
     throw error
+  }
+
+  if (userId === null) {
+    throw new Error('Failed to create anonymous user')
   }
 
   // Create session
@@ -181,7 +186,7 @@ auth.post('/anonymous', async (context) => {
  * - link: if "true", will link Twitch to existing authenticated account instead of creating new
  */
 auth.get('/twitch', async (context) => {
-  const db = context.get('db')
+  const db = context.get('dbHttp')
   const { TWITCH_CLIENT_ID, TWITCH_REDIRECT_URI } = context.env
 
   // Check if Twitch provider is enabled
@@ -237,7 +242,8 @@ auth.get('/twitch', async (context) => {
  */
 auth.get('/twitch/callback', async (context) => {
   const { TWITCH_CLIENT_ID, TWITCH_CLIENT_SECRET, TWITCH_REDIRECT_URI } = context.env
-  const db = context.get('db')
+  const db = context.get('dbHttp')
+  const dbWs = context.get('dbWs')
 
   // Get query parameters
   const code = context.req.query('code')
@@ -328,7 +334,7 @@ auth.get('/twitch/callback', async (context) => {
       }
     } else {
       // Login mode: create or login user
-      const userId = await handleOAuthLogin(db, accountData)
+      const userId = await handleOAuthLogin(db, dbWs, accountData)
 
       // Create session
       const { sessionToken } = await createSession(db, userId)
@@ -357,7 +363,7 @@ auth.get('/twitch/callback', async (context) => {
  * Validate current session and return user info
  */
 auth.get('/session', async (context) => {
-  const db = context.get('db')
+  const db = context.get('dbHttp')
 
   // Get session token from cookie or Authorization header
   const sessionToken = getSessionToken(context)
@@ -416,7 +422,7 @@ auth.get('/session', async (context) => {
  * Invalidate current session
  */
 auth.post('/logout', async (context) => {
-  const db = context.get('db')
+  const db = context.get('dbHttp')
 
   const sessionToken = getSessionToken(context)
 

@@ -13,6 +13,7 @@ Nuxt 4 user-facing UI for Passport authentication.
 
 ## OAuth Client Secrets in Admin UI
 
+- Client ID is always generated automatically by backend during creation.
 - You cannot type client secret manually while creating a client.
 - A secret is auto-generated and shown once right after client creation.
 - You can rotate secret for an existing client from `/admin/oauth-clients`.
@@ -42,6 +43,7 @@ Frontend runs on `http://localhost:1487`.
 - `GET|POST /api/auth/**` → backend `/auth/**`
 - `GET /api/oauth/authorize` → backend `/oauth/authorize`
 - `GET|POST|PATCH|DELETE /api/admin/**` → backend `/admin/**`
+- Proxy forwards `cookie`, `origin`, and `referer` headers to keep backend CSRF checks accurate for cookie-authenticated requests.
 
 Security note: auth/admin proxy routes reject path traversal segments (`.` / `..`) before forwarding to backend.
 
