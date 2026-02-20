@@ -31,7 +31,7 @@
   "dependencies": {
     "drizzle-orm": "1.0.0-beta.12-a5629fb",
     "drizzle-seed": "1.0.0-beta.12-a5629fb",
-    "hono": "4.11.9",
+    "hono": "4.11.10",
     "nanoid": "5.1.6",
     "valibot": "catalog:"
   }
