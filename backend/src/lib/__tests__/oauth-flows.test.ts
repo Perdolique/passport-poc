@@ -115,7 +115,7 @@ describe('oauth-flows', () => {
     })
 
     it('should create new user and account if account does not exist', async () => {
-      mockFindFirst.mockResolvedValue(null)
+      mockFindFirst.mockResolvedValue(undefined)
 
       const result = await handleOAuthLogin(mockDb, mockWsDb, mockAccountData)
       const insertCalls: unknown[][] = mockTransactionInsertValues.mock.calls
@@ -173,7 +173,7 @@ describe('oauth-flows', () => {
 
     it('should create new link if account not linked', async () => {
       const userId = 'user-123'
-      mockFindFirst.mockResolvedValue(null)
+      mockFindFirst.mockResolvedValue(undefined)
 
       await handleOAuthLink(mockDb, userId, mockAccountData)
       const insertCalls: unknown[][] = mockInsertValues.mock.calls

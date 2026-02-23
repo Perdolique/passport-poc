@@ -14,7 +14,7 @@ import {
 import { useRuntimeConfig } from 'nitropack/runtime'
 
 function hasUnsafePathSegments(path: string | undefined): boolean {
-  if (path === undefined || path === null || path === '') {
+  if (path === undefined || path === '') {
     return false
   }
 
@@ -66,25 +66,25 @@ export default defineEventHandler(async (event: H3Event) => {
   }
 
   // Build headers to forward
-  const headers: HeadersInit = {}
+  const headers: Record<string, string> = {}
 
-  const cookie = getHeader(event, 'cookie')
-  if (cookie !== null && cookie !== undefined && cookie !== '') {
-    headers['cookie'] = cookie
+  const cookieHeader = getHeader(event, 'cookie')
+  if (cookieHeader !== undefined && cookieHeader !== '') {
+    headers.cookie = cookieHeader
   }
 
   const contentType = getHeader(event, 'content-type')
-  if (contentType !== null && contentType !== undefined && contentType !== '') {
+  if (contentType !== undefined && contentType !== '') {
     headers['content-type'] = contentType
   }
 
   const origin = getHeader(event, 'origin')
-  if (origin !== null && origin !== undefined && origin !== '') {
+  if (origin !== undefined && origin !== '') {
     headers.origin = origin
   }
 
   const referer = getHeader(event, 'referer')
-  if (referer !== null && referer !== undefined && referer !== '') {
+  if (referer !== undefined && referer !== '') {
     headers.referer = referer
   }
 

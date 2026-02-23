@@ -59,10 +59,10 @@ function createMockDb(overrides: Record<string, unknown> = {}) {
         findFirst: vi.fn().mockResolvedValue({ id: 'anonymous', isActive: true }),
       },
       sessions: {
-        findFirst: vi.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockResolvedValue(undefined),
       },
       oauthAccounts: {
-        findFirst: vi.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockResolvedValue(undefined),
       },
     },
     insert,
@@ -187,7 +187,7 @@ describe('POST /auth/anonymous', () => {
 
   it('should return 403 when anonymous provider not found', async () => {
     const mockDb = createMockDb()
-    mockDb.query.authProviders.findFirst = vi.fn().mockResolvedValue(null)
+    mockDb.query.authProviders.findFirst = vi.fn().mockResolvedValue(undefined)
 
     const app = createTestApp(mockDb)
     const res = await app.request('/auth/anonymous', { method: 'POST' })
@@ -395,7 +395,7 @@ describe('GET /auth/session', () => {
 
   it('should return 401 when session is invalid', async () => {
     const mockDb = createMockDb()
-    mockDb.query.sessions.findFirst = vi.fn().mockResolvedValue(null)
+    mockDb.query.sessions.findFirst = vi.fn().mockResolvedValue(undefined)
 
     const app = createTestApp(mockDb)
     const res = await app.request('/auth/session', {

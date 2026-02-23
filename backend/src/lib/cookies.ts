@@ -40,7 +40,7 @@ function getCookieWithLegacy(
 ): string | undefined {
   const primaryValue = getCookie(context, primaryName)
 
-  if (primaryValue !== undefined && primaryValue !== null && primaryValue !== '') {
+  if (primaryValue !== undefined && primaryValue !== '') {
     return primaryValue
   }
 
@@ -87,11 +87,11 @@ function setOAuthStateCookies(
   setCookie(context, OAUTH_STATE_COOKIE, options.state, cookieOpts)
   setCookie(context, OAUTH_VERIFIER_COOKIE, options.verifier, cookieOpts)
 
-  if (options?.linkMode === true) {
+  if (options.linkMode === true) {
     setCookie(context, OAUTH_LINK_MODE_COOKIE, 'true', cookieOpts)
   }
 
-  if (options?.redirect !== undefined && options.redirect !== null && options.redirect !== '') {
+  if (options.redirect !== undefined && options.redirect !== '') {
     setCookie(context, OAUTH_REDIRECT_COOKIE, options.redirect, cookieOpts)
   }
 }
@@ -138,7 +138,7 @@ function clearOAuthStateCookies(context: Context<AppContext>): void {
 function getSessionToken(context: Context<AppContext>): string | null {
   let sessionToken = getCookieWithLegacy(context, SESSION_COOKIE, LEGACY_SESSION_COOKIE)
 
-  if (sessionToken === undefined || sessionToken === null) {
+  if (sessionToken === undefined) {
     const authHeader = context.req.header('Authorization')
     const isBearer = authHeader?.startsWith('Bearer ')
     if (isBearer === true && authHeader !== undefined) {
@@ -155,7 +155,7 @@ function getSessionToken(context: Context<AppContext>): string | null {
 function hasSessionCookie(context: Context<AppContext>): boolean {
   const token = getCookieWithLegacy(context, SESSION_COOKIE, LEGACY_SESSION_COOKIE)
 
-  return token !== undefined && token !== null && token !== ''
+  return token !== undefined && token !== ''
 }
 
 /**

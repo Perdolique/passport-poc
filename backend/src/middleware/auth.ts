@@ -14,7 +14,7 @@ const requireAuth = createMiddleware<AppContext>(async (context, next) => {
   const primarySessionToken = getCookie(context, SESSION_COOKIE)
   const sessionToken = primarySessionToken ?? getCookie(context, LEGACY_SESSION_COOKIE)
 
-  if (sessionToken === undefined || sessionToken === null) {
+  if (sessionToken === undefined) {
     return context.json({ error: 'Authentication required' }, 401)
   }
 
@@ -37,7 +37,7 @@ const requireAuth = createMiddleware<AppContext>(async (context, next) => {
   context.set('userId', session.userId)
   context.set('userRole', session.user.role)
 
-  await next()
+  return next()
 })
 
 /**
@@ -56,7 +56,7 @@ const requireAdmin = createMiddleware<AppContext>(async (context, next) => {
     return context.json({ error: 'Admin access required' }, 403)
   }
 
-  await next()
+  return next()
 })
 
 export { requireAuth, requireAdmin }

@@ -36,7 +36,7 @@ async function createSession(db: Database, userId: string): Promise<SessionResul
   const [insertedSession] = insertedSessions
 
   if (insertedSession === undefined) {
-    throw new Error('Failed to create session')
+    throw new Error('Failed to insert session')
   }
 
   const sessionId = insertedSession.id

@@ -3,8 +3,8 @@ import { createSession, validateSessionToken, deleteSession } from '../session'
 import type { Database } from '../../db/client'
 import { generateRandomString, hashString, createExpirationDate } from '../crypto'
 
-vi.mock('../crypto', async () => {
-  const actual = await vi.importActual('../crypto')
+vi.mock(import('../crypto'), async () => {
+  const actual = await import('../crypto')
 
   return {
     ...actual,
@@ -94,7 +94,7 @@ describe('session', () => {
 
     it('should return null if session not found', async () => {
       vi.mocked(hashString).mockResolvedValue('hash-abc')
-      mockFindFirst.mockResolvedValue(null)
+      mockFindFirst.mockResolvedValue(undefined)
 
       const result = await validateSessionToken(mockDb, 'invalid-token')
 

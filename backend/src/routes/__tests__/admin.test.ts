@@ -32,11 +32,11 @@ function createMockDb(overrides: Record<string, unknown> = {}) {
       },
       oauthClients: {
         findMany: vi.fn().mockResolvedValue([]),
-        findFirst: vi.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockResolvedValue(undefined),
       },
       users: {
         findMany: vi.fn().mockResolvedValue([]),
-        findFirst: vi.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockResolvedValue(undefined),
       },
       oauthAccounts: {
         findMany: vi.fn().mockResolvedValue([]),
@@ -242,7 +242,7 @@ describe('GET /admin/users/:userId', () => {
 
   it('should return 404 when user does not exist', async () => {
     const mockDb = createMockDb()
-    mockDb.query.users.findFirst = vi.fn().mockResolvedValue(null)
+    mockDb.query.users.findFirst = vi.fn().mockResolvedValue(undefined)
     const app = createTestApp(mockDb)
 
     const res = await app.request('/admin/users/missing-user', {
@@ -384,7 +384,7 @@ describe('DELETE /admin/users/:userId', () => {
 
   it('should return 404 when user does not exist', async () => {
     const mockDb = createMockDb()
-    mockDb.query.users.findFirst = vi.fn().mockResolvedValue(null)
+    mockDb.query.users.findFirst = vi.fn().mockResolvedValue(undefined)
     const app = createTestApp(mockDb)
 
     const res = await app.request('/admin/users/missing-user', {
@@ -618,7 +618,7 @@ describe('POST /admin/oauth-clients', () => {
       throw new Error('Invalid create-client response payload')
     }
 
-    const insertPayload = valuesSpy.mock.calls[0][0] as {
+    const insertPayload = (valuesSpy.mock.calls[0] ?? [])[0] as {
       name: string;
       clientSecretHash: string;
       redirectUris: string;
@@ -794,7 +794,7 @@ describe('POST /admin/oauth-clients/:id/rotate-secret', () => {
 
     expect(json.clientSecret.length).toBe(64)
 
-    const updatePayload = setSpy.mock.calls[0][0] as {
+    const updatePayload = (setSpy.mock.calls[0] ?? [])[0] as {
       clientSecretHash: string;
       updatedAt: Date;
     }

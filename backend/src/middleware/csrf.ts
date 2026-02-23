@@ -10,7 +10,7 @@ const STATE_CHANGING_METHODS = new Set([
 ])
 
 function getRefererOrigin(referer: string | undefined): string | null {
-  if (referer === undefined || referer === null || referer === '') {
+  if (referer === undefined || referer === '') {
     return null
   }
 
@@ -28,29 +28,26 @@ const requireTrustedOrigin = createMiddleware<AppContext>(async (context, next) 
   const isStateChangingMethod = STATE_CHANGING_METHODS.has(method)
 
   if (!isStateChangingMethod) {
-    await next()
-    return
+    return next()
   }
 
   const hasCookieSession = hasSessionCookie(context)
 
   if (!hasCookieSession) {
-    await next()
-    return
+    return next()
   }
 
   const allowedOrigins = getAllowedOrigins(context.env)
   const originHeader = context.req.header('Origin')
 
-  if (originHeader !== undefined && originHeader !== null && originHeader !== '') {
+  if (originHeader !== undefined && originHeader !== '') {
     const originAllowed = isOriginAllowed(allowedOrigins, originHeader)
 
     if (!originAllowed) {
       return context.json({ error: 'forbidden', description: 'Cross-origin cookie request blocked' }, 403)
     }
 
-    await next()
-    return
+    return next()
   }
 
   const refererHeader = context.req.header('Referer')
@@ -66,7 +63,7 @@ const requireTrustedOrigin = createMiddleware<AppContext>(async (context, next) 
     return context.json({ error: 'forbidden', description: 'Cross-origin cookie request blocked' }, 403)
   }
 
-  await next()
+  return next()
 })
 
 export { requireTrustedOrigin }

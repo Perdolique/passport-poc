@@ -35,7 +35,7 @@ async function handleOAuthLogin(
     },
   })
 
-  if (existingAccount !== undefined && existingAccount !== null) {
+  if (existingAccount !== undefined) {
     // Update tokens
     await dbHttp
       .update(oauthAccounts)
@@ -82,31 +82,29 @@ async function handleOAuthLink(
     },
   })
 
-  if (existingAccount !== undefined && existingAccount !== null) {
-    if (existingAccount.userId === userId) {
-      // Already linked to this user, just update tokens
-      await db
-        .update(oauthAccounts)
-        .set({
-          providerDisplayName: accountData.providerDisplayName,
-          providerLogin: accountData.providerLogin,
-          providerProfileImageUrl: accountData.providerProfileImageUrl,
-          updatedAt: new Date(),
-        })
-        .where(eq(oauthAccounts.id, existingAccount.id))
-    } else {
-      // Linked to different user
-      throw new AccountLinkError(
-        'This account is already linked to another user',
-        'ACCOUNT_ALREADY_LINKED'
-      )
-    }
-  } else {
+  if (existingAccount === undefined) {
     // Link account to current user
     await db.insert(oauthAccounts).values({
       ...accountData,
       userId,
     })
+  } else if (existingAccount.userId === userId) {
+    // Already linked to this user, just update tokens
+    await db
+      .update(oauthAccounts)
+      .set({
+        providerDisplayName: accountData.providerDisplayName,
+        providerLogin: accountData.providerLogin,
+        providerProfileImageUrl: accountData.providerProfileImageUrl,
+        updatedAt: new Date(),
+      })
+      .where(eq(oauthAccounts.id, existingAccount.id))
+  } else {
+    // Linked to different user
+    throw new AccountLinkError(
+      'This account is already linked to another user',
+      'ACCOUNT_ALREADY_LINKED'
+    )
   }
 }
 

@@ -11,11 +11,11 @@ import type { Context } from 'hono'
 import type { AppContext } from '../../types'
 import { setCookie as honoCookie, getCookie as honoGetCookie, deleteCookie as honoDeleteCookie } from 'hono/cookie'
 
-vi.mock('hono/cookie', () => {
+vi.mock(import('hono/cookie'), () => {
   return {
-    setCookie: vi.fn(),
+    setCookie: vi.fn(() => undefined),
     getCookie: vi.fn(),
-    deleteCookie: vi.fn(),
+    deleteCookie: vi.fn(() => undefined),
   }
 })
 

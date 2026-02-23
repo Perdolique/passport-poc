@@ -98,11 +98,7 @@ async function fetchClients() {
     clients.value = data.clients
   }
   catch (error) {
-    if (error instanceof FetchError) {
-      errorMessage.value = error.data?.error || 'Failed to load OAuth clients'
-    } else {
-      errorMessage.value = 'Failed to load OAuth clients'
-    }
+    errorMessage.value = error instanceof FetchError ? error.data?.error || 'Failed to load OAuth clients' : 'Failed to load OAuth clients'
   }
   finally {
     loading.value = false
@@ -155,11 +151,7 @@ async function createClient() {
     form.redirectUris = ''
   }
   catch (error) {
-    if (error instanceof FetchError) {
-      errorMessage.value = error.data?.error || 'Failed to create OAuth client'
-    } else {
-      errorMessage.value = 'Failed to create OAuth client'
-    }
+    errorMessage.value = error instanceof FetchError ? error.data?.error || 'Failed to create OAuth client' : 'Failed to create OAuth client'
   }
   finally {
     creating.value = false
@@ -211,11 +203,7 @@ async function rotateClientSecret(client: OAuthClient) {
     successMessage.value = `New secret generated for "${data.clientId}". Previous secret is now invalid.`
   }
   catch (error) {
-    if (error instanceof FetchError) {
-      errorMessage.value = error.data?.error || 'Failed to rotate client secret'
-    } else {
-      errorMessage.value = 'Failed to rotate client secret'
-    }
+    errorMessage.value = error instanceof FetchError ? error.data?.error || 'Failed to rotate client secret' : 'Failed to rotate client secret'
   }
   finally {
     rotatingClientId.value = null
@@ -255,11 +243,7 @@ async function deleteClient(client: OAuthClient) {
     successMessage.value = `OAuth client "${data.clientId}" was deleted`
   }
   catch (error) {
-    if (error instanceof FetchError) {
-      errorMessage.value = error.data?.error || 'Failed to delete OAuth client'
-    } else {
-      errorMessage.value = 'Failed to delete OAuth client'
-    }
+    errorMessage.value = error instanceof FetchError ? error.data?.error || 'Failed to delete OAuth client' : 'Failed to delete OAuth client'
   }
   finally {
     deletingClientId.value = null

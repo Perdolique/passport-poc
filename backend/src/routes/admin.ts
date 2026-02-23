@@ -103,16 +103,18 @@ admin.patch('/auth-providers/:id', async (context) => {
     .where(eq(authProviders.id, providerId))
     .returning()
 
-  if (result.length === 0) {
+  const [provider] = result
+
+  if (provider === undefined) {
     return context.json({ error: 'Provider not found' }, 404)
   }
 
   return context.json({
     provider: {
-      id: result[0].id,
-      name: result[0].name,
-      type: result[0].type,
-      isActive: result[0].isActive,
+      id: provider.id,
+      name: provider.name,
+      type: provider.type,
+      isActive: provider.isActive,
     },
   })
 })
@@ -204,7 +206,7 @@ admin.get('/users/:userId', async (context) => {
     },
   })
 
-  if (user === undefined || user === null) {
+  if (user === undefined) {
     return context.json({ error: 'User not found' }, 404)
   }
 
@@ -269,7 +271,7 @@ admin.delete('/users/:userId', async (context) => {
     },
   })
 
-  if (existingUser === undefined || existingUser === null) {
+  if (existingUser === undefined) {
     return context.json({ error: 'User not found' }, 404)
   }
 
@@ -402,10 +404,11 @@ admin.post('/oauth-clients', async (context) => {
       createdAt: oauthClients.createdAt,
       updatedAt: oauthClients.updatedAt,
     })
+
   const [createdClient] = insertedClients
 
   if (createdClient === undefined) {
-    return context.json({ error: 'Failed to create OAuth client' }, 500)
+    throw new Error('Failed to create OAuth client')
   }
 
   return context.json({

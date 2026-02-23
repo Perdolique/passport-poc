@@ -12,7 +12,7 @@ import {
 import { useRuntimeConfig } from 'nitropack/runtime'
 
 function hasUnsafePathSegments(path: string | undefined): boolean {
-  if (path === undefined || path === null || path === '') {
+  if (path === undefined || path === '') {
     return false
   }
 
@@ -53,7 +53,7 @@ function setHeaderIfPresent(
   headerName: string,
 ): void {
   const headerValue = getHeader(event, headerName)
-  const hasHeaderValue = headerValue !== null && headerValue !== undefined && headerValue !== ''
+  const hasHeaderValue = headerValue !== undefined && headerValue !== ''
 
   if (!hasHeaderValue) {
     return

@@ -68,7 +68,7 @@ function getRandomIndex(maxExclusive: number): number {
   const values = new Uint32Array(1)
   crypto.getRandomValues(values)
 
-  return values[0] % maxExclusive
+  return (values[0] ?? 0) % maxExclusive
 }
 
 function generateNicknameCandidate(): string {
@@ -119,11 +119,11 @@ async function insertUserWithGeneratedNickname(db: NicknameInsertDb): Promise<Cr
       })
       const [createdUser] = insertedUsers
 
-      if (createdUser !== undefined) {
-        return createdUser
+      if (createdUser === undefined) {
+        throw new Error('Failed to insert user')
       }
 
-      throw new Error('Failed to create user')
+      return createdUser
     } catch (error) {
       if (!isNicknameUniqueConstraintError(error)) {
         throw error

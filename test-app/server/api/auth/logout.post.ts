@@ -15,21 +15,26 @@ export default defineEventHandler(async (event) => {
   const refererHeader = getHeader(event, 'referer')
   const headers: Record<string, string> = {}
 
-  if (cookieHeader !== null && cookieHeader !== undefined && cookieHeader !== '') {
+  if (cookieHeader !== undefined && cookieHeader !== '') {
     headers.cookie = cookieHeader
   }
 
-  if (originHeader !== null && originHeader !== undefined && originHeader !== '') {
+  if (originHeader !== undefined && originHeader !== '') {
     headers.origin = originHeader
   }
 
-  if (refererHeader !== null && refererHeader !== undefined && refererHeader !== '') {
+  if (refererHeader !== undefined && refererHeader !== '') {
     headers.referer = refererHeader
   }
 
-  if (accessToken !== undefined && accessToken !== null && accessToken !== '') {
+  if (accessToken !== undefined && accessToken !== '') {
     const revokeUrl = new URL('/oauth/revoke', config.passportBaseUrl)
-    const revokeBody = new URLSearchParams({ token: accessToken })
+    const revokeBody = new URLSearchParams({
+      token: accessToken,
+      token_type_hint: 'access_token',
+      client_id: config.passportClientId,
+      client_secret: config.passportClientSecret,
+    })
 
     try {
       await fetch(revokeUrl.toString(), {

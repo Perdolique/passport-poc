@@ -25,7 +25,7 @@ function setHeaderIfPresent(
   headerName: string,
 ): void {
   const headerValue = getHeader(event, headerName)
-  const hasHeaderValue = headerValue !== null && headerValue !== undefined && headerValue !== ''
+  const hasHeaderValue = headerValue !== undefined && headerValue !== ''
 
   if (!hasHeaderValue) {
     return

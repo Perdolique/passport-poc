@@ -8,10 +8,6 @@ Authentication service for the Passport project. This is a monorepo containing:
 - **frontend/** - Nuxt 4 web application
 - **test-app/** - Nuxt 4 OAuth consumer test application
 
-## Language requirements
-
-All generated code, comments, documentation, commit messages, and any other content must be written in English.
-
 ## Technical stack
 
 ### Backend
@@ -32,31 +28,6 @@ All generated code, comments, documentation, commit messages, and any other cont
 ### Shared
 
 - **Package manager**: pnpm (workspace)
-
-## Development commands
-
-All commands should be run from the monorepo root:
-
-```bash
-# Backend
-pnpm dev:backend              # Start backend dev server
-pnpm --filter backend deploy  # Deploy backend to Cloudflare
-pnpm test:unit                # Run backend unit tests in watch mode
-pnpm test:unit:ci             # Run backend unit tests in CI mode (non-interactive)
-
-# Frontend
-pnpm dev:frontend     # Start frontend dev server
-pnpm dev:test-app     # Start test-app dev server
-
-# Workspace
-pnpm test:typecheck   # Run TypeScript type checking for all packages
-pnpm lint             # Run oxlint code quality checks
-
-# Database (backend)
-pnpm --filter backend db:generate # Generate migrations
-pnpm --filter backend db:migrate  # Run migrations
-pnpm --filter backend db:studio   # Open Drizzle Studio
-```
 
 ## Workflow
 

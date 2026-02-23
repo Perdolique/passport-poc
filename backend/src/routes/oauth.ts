@@ -32,7 +32,7 @@ const PKCE_VERIFIER_REGEX = /^[A-Za-z0-9\-._~]{43,128}$/
 const PKCE_CHALLENGE_REGEX = /^[A-Za-z0-9\-._~]{43,128}$/
 
 interface ParsedBodyResult {
-  body: Record<string, string> | null;
+  body: Partial<Record<string, string>> | null;
   error: string | null;
 }
 
@@ -43,7 +43,7 @@ interface RefreshFamilyScope {
 }
 
 function isStrictOAuth21Enabled(context: Context<AppContext>): boolean {
-  const rawValue = String(context.env?.SECURITY_STRICT_OAUTH21 ?? 'false')
+  const rawValue = String(context.env.SECURITY_STRICT_OAUTH21)
 
   return rawValue === 'true'
 }
@@ -80,7 +80,7 @@ async function getCurrentUser(context: Context<AppContext>) {
   const primaryCookie = getCookie(context, SESSION_COOKIE)
   const sessionToken = primaryCookie ?? getCookie(context, LEGACY_SESSION_COOKIE)
 
-  if (sessionToken === undefined || sessionToken === null) {
+  if (sessionToken === undefined) {
     return null
   }
 
@@ -207,7 +207,7 @@ async function authenticateOAuthClient(
     where: { clientId },
   })
 
-  if (client === undefined || client === null) {
+  if (client === undefined) {
     return null
   }
 
@@ -274,23 +274,23 @@ oauth.get('/authorize', async (context) => {
     return context.json({ error: 'unsupported_response_type' }, 400)
   }
 
-  if (clientId === undefined || clientId === null || clientId === '' || redirectUri === undefined || redirectUri === null || redirectUri === '') {
+  if (clientId === undefined || clientId === '' || redirectUri === undefined || redirectUri === '') {
     return context.json({ error: 'invalid_request', description: 'Missing client_id or redirect_uri' }, 400)
   }
 
-  if (strictMode && (state === undefined || state === null || state === '')) {
+  if (strictMode && (state === undefined || state === '')) {
     return context.json({ error: 'invalid_request', description: 'Missing state' }, 400)
   }
 
-  if (strictMode && (codeChallenge === undefined || codeChallenge === null || codeChallenge === '')) {
+  if (strictMode && (codeChallenge === undefined || codeChallenge === '')) {
     return context.json({ error: 'invalid_request', description: 'Missing code_challenge' }, 400)
   }
 
-  if (codeChallengeMethod !== undefined && codeChallengeMethod !== null && codeChallengeMethod !== '' && codeChallengeMethod !== 'S256') {
+  if (codeChallengeMethod !== undefined && codeChallengeMethod !== '' && codeChallengeMethod !== 'S256') {
     return context.json({ error: 'invalid_request', description: 'Invalid code_challenge_method' }, 400)
   }
 
-  const hasCodeChallenge = codeChallenge !== undefined && codeChallenge !== null && codeChallenge !== ''
+  const hasCodeChallenge = codeChallenge !== undefined && codeChallenge !== ''
 
   if (hasCodeChallenge && codeChallengeMethod !== 'S256') {
     return context.json({ error: 'invalid_request', description: 'Missing code_challenge_method' }, 400)
@@ -349,7 +349,7 @@ oauth.get('/authorize', async (context) => {
   const redirectUrl = new URL(redirectUri)
   redirectUrl.searchParams.set('code', code)
 
-  if (state !== null && state !== undefined && state !== '') {
+  if (state !== undefined && state !== '') {
     redirectUrl.searchParams.set('state', state)
   }
 
@@ -379,7 +379,7 @@ oauth.post('/token', async (context) => {
   }
 
   // Validate client credentials (required for both grant types)
-  if (!client_id || !client_secret) {
+  if (client_id === undefined || client_id === '' || client_secret === undefined || client_secret === '') {
     return context.json({ error: 'invalid_request', description: 'Missing client credentials' }, 400)
   }
 
@@ -391,7 +391,7 @@ oauth.post('/token', async (context) => {
 
   // Handle refresh_token grant type
   if (grant_type === 'refresh_token') {
-    if (!refresh_token) {
+    if (refresh_token === undefined || refresh_token === '') {
       return context.json({ error: 'invalid_request', description: 'Missing refresh_token' }, 400)
     }
 
@@ -474,7 +474,7 @@ oauth.post('/token', async (context) => {
   }
 
   // Handle authorization_code grant type
-  if (!code || !redirect_uri) {
+  if (code === undefined || code === '' || redirect_uri === undefined || redirect_uri === '') {
     return context.json({ error: 'invalid_request', description: 'Missing code or redirect_uri' }, 400)
   }
 
@@ -504,10 +504,10 @@ oauth.post('/token', async (context) => {
 
   const requiresVerifier =
     strictMode ||
-    (authCode.codeChallenge !== null && authCode.codeChallenge !== undefined && authCode.codeChallenge !== '')
+    (authCode.codeChallenge !== null && authCode.codeChallenge !== '')
 
   if (requiresVerifier) {
-    if (code_verifier === undefined || code_verifier === null || code_verifier === '') {
+    if (code_verifier === undefined || code_verifier === '') {
       return context.json({ error: 'invalid_grant', description: 'code_verifier required' }, 400)
     }
 
@@ -516,14 +516,14 @@ oauth.post('/token', async (context) => {
     }
   }
 
-  if (authCode.codeChallenge !== null && authCode.codeChallenge !== undefined && authCode.codeChallenge !== '') {
+  if (authCode.codeChallenge !== null && authCode.codeChallenge !== '') {
     const codeChallengeMethod = authCode.codeChallengeMethod ?? 'S256'
 
     if (codeChallengeMethod !== 'S256') {
       return context.json({ error: 'invalid_grant', description: 'Unsupported code_challenge_method' }, 400)
     }
 
-    if (code_verifier === undefined || code_verifier === null || code_verifier === '') {
+    if (code_verifier === undefined || code_verifier === '') {
       return context.json({ error: 'invalid_grant', description: 'code_verifier required' }, 400)
     }
 
@@ -668,7 +668,7 @@ oauth.post('/revoke', async (context) => {
 
   const { token, token_type_hint, client_id, client_secret } = parsedBody.body
 
-  if (!client_id || !client_secret) {
+  if (client_id === undefined || client_id === '' || client_secret === undefined || client_secret === '') {
     return context.json({ error: 'invalid_request', description: 'Missing client credentials' }, 400)
   }
 
@@ -678,7 +678,7 @@ oauth.post('/revoke', async (context) => {
     return context.json({ error: 'invalid_client' }, 401)
   }
 
-  if (!token) {
+  if (token === undefined || token === '') {
     // Per RFC 7009, return 200 even if token is missing
     return context.json({ success: true })
   }

@@ -60,11 +60,7 @@ async function fetchUser(): Promise<void> {
 
     user.value = data.user
   } catch (error) {
-    if (error instanceof FetchError) {
-      errorMessage.value = error.data?.error || 'Failed to load user'
-    } else {
-      errorMessage.value = 'Failed to load user'
-    }
+    errorMessage.value = error instanceof FetchError ? error.data?.error || 'Failed to load user' : 'Failed to load user'
   } finally {
     loading.value = false
   }
@@ -109,11 +105,7 @@ async function deleteUser(): Promise<void> {
       },
     })
   } catch (error) {
-    if (error instanceof FetchError) {
-      actionErrorMessage.value = error.data?.error || 'Failed to delete user'
-    } else {
-      actionErrorMessage.value = 'Failed to delete user'
-    }
+    actionErrorMessage.value = error instanceof FetchError ? error.data?.error || 'Failed to delete user' : 'Failed to delete user'
   } finally {
     deletingUser.value = false
   }

@@ -30,7 +30,7 @@ app.use(secureHeaders())
 app.use(
   cors({
     origin: (origin, context) => {
-      if (origin === undefined || origin === null || origin === '') {
+      if (origin === '') {
         return ''
       }
 

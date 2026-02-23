@@ -37,11 +37,7 @@ async function fetchProviders() {
     providers.value = data.providers
   }
   catch (error) {
-    if (error instanceof FetchError) {
-      errorMessage.value = error.data?.error || 'Failed to load providers'
-    } else {
-      errorMessage.value = 'Failed to load providers'
-    }
+    errorMessage.value = error instanceof FetchError ? error.data?.error || 'Failed to load providers' : 'Failed to load providers'
   }
   finally {
     loading.value = false
@@ -73,11 +69,7 @@ async function toggleProvider(provider: AuthProvider) {
     // Revert on error
     provider.isActive = previousState
 
-    if (error instanceof FetchError) {
-      errorMessage.value = error.data?.error || 'Failed to update provider'
-    } else {
-      errorMessage.value = 'Failed to update provider'
-    }
+    errorMessage.value = error instanceof FetchError ? error.data?.error || 'Failed to update provider' : 'Failed to update provider'
   }
 }
 

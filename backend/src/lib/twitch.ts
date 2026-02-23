@@ -123,11 +123,13 @@ async function getTwitchUser(params: {
   const json = await response.json()
   const data = v.parse(TwitchUsersResponseSchema, json)
 
-  if (data.data.length === 0) {
+  const [twitchUser] = data.data
+
+  if (twitchUser === undefined) {
     throw new Error('No Twitch user found')
   }
 
-  return data.data[0]
+  return twitchUser
 }
 
 export { buildTwitchAuthUrl, exchangeTwitchCode, getTwitchUser }
