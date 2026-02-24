@@ -1,7 +1,7 @@
 {
-  "name": "passport",
+  "name": "passport-poc",
   "version": "0.0.1",
-  "description": "Passport authentication service",
+  "description": "Passport Proof of Concept authentication service",
   "private": true,
   "scripts": {
     "dev:backend": "pnpm --filter backend dev",
