@@ -1,6 +1,6 @@
-# Passport Backend
+# Passport Proof of Concept - Backend
 
-Authentication microservice for the Passport project. Handles anonymous user creation and OAuth authentication.
+Authentication microservice for the Passport Proof of Concept project. Handles anonymous user creation and OAuth authentication.
 
 ## Features
 

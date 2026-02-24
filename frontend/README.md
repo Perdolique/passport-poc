@@ -1,6 +1,6 @@
-# Passport Frontend
+# Passport Proof of Concept - Frontend
 
-Nuxt 4 user-facing UI for Passport authentication.
+Nuxt 4 user-facing UI for Passport Proof of Concept authentication.
 
 ## What This App Handles
 

@@ -1,7 +1,7 @@
 {
   "name": "backend",
   "version": "0.0.1",
-  "description": "Passport authentication service - backend",
+  "description": "Passport Proof of Concept authentication service - backend",
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",

@@ -1,13 +1,13 @@
-# Passport
+# Passport Proof of Concept
 
-Authentication microservice for the Passport project. This is a monorepo containing backend, Passport UI frontend, and a local OAuth consumer test app.
+Authentication microservice for the Passport project. This is a monorepo containing backend, Passport Proof of Concept UI frontend, and a local OAuth consumer test app.
 
 ## Project Structure
 
 ```text
-passport/
+passport-poc/
 ├── backend/         # Cloudflare Workers backend (Hono + Neon Postgres + Drizzle)
-├── frontend/        # Passport Nuxt 4 frontend application
+├── frontend/        # Passport Proof of Concept Nuxt 4 frontend application
 └── test-app/        # Nuxt 4 OAuth consumer test application
 ```
 
