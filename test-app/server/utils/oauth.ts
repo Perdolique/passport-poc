@@ -72,7 +72,7 @@ function setReturnToCookie(event: H3Event, value: string): void {
 function getReturnToCookie(event: H3Event): string | null {
   const value = getCookie(event, RETURN_TO_COOKIE)
 
-  if (value === undefined || value === null || value === '') {
+  if (value === undefined || value === '') {
     return null
   }
 

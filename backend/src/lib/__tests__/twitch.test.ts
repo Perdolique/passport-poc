@@ -53,33 +53,11 @@ describe(buildTwitchAuthUrl, () => {
     expect(parsed.searchParams.get('response_type')).toBe('code')
   })
 
-  it('should use empty scope by default', () => {
+  it('should not include scope parameter', () => {
     const url = buildTwitchAuthUrl(baseParams)
     const parsed = new URL(url)
 
-    expect(parsed.searchParams.get('scope')).toBe('')
-  })
-
-  it('should allow custom scopes', () => {
-    const url = buildTwitchAuthUrl({
-      ...baseParams,
-      scopes: ['channel:read:subscriptions', 'channel:manage:redemptions'],
-    })
-    const parsed = new URL(url)
-
-    expect(parsed.searchParams.get('scope')).toBe(
-      'channel:read:subscriptions channel:manage:redemptions',
-    )
-  })
-
-  it('should handle empty scopes array', () => {
-    const url = buildTwitchAuthUrl({
-      ...baseParams,
-      scopes: [],
-    })
-    const parsed = new URL(url)
-
-    expect(parsed.searchParams.get('scope')).toBe('')
+    expect(parsed.searchParams.has('scope')).toBeFalsy()
   })
 
   it('should properly encode special characters in redirect_uri', () => {

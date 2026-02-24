@@ -32,11 +32,11 @@ function createMockDb(overrides: Record<string, unknown> = {}) {
       },
       oauthClients: {
         findMany: vi.fn().mockResolvedValue([]),
-        findFirst: vi.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockResolvedValue(undefined),
       },
       users: {
         findMany: vi.fn().mockResolvedValue([]),
-        findFirst: vi.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockResolvedValue(undefined),
       },
       oauthAccounts: {
         findMany: vi.fn().mockResolvedValue([]),
@@ -66,7 +66,8 @@ function createTestApp(mockDb: ReturnType<typeof createMockDb>) {
   const app = new Hono<AppContext>()
 
   app.use('*', async (context, next) => {
-    context.set('db', mockDb as never)
+    context.set('dbHttp', mockDb as never)
+    context.set('dbWs', mockDb as never)
     await next()
   })
 
@@ -241,7 +242,7 @@ describe('GET /admin/users/:userId', () => {
 
   it('should return 404 when user does not exist', async () => {
     const mockDb = createMockDb()
-    mockDb.query.users.findFirst = vi.fn().mockResolvedValue(null)
+    mockDb.query.users.findFirst = vi.fn().mockResolvedValue(undefined)
     const app = createTestApp(mockDb)
 
     const res = await app.request('/admin/users/missing-user', {
@@ -383,7 +384,7 @@ describe('DELETE /admin/users/:userId', () => {
 
   it('should return 404 when user does not exist', async () => {
     const mockDb = createMockDb()
-    mockDb.query.users.findFirst = vi.fn().mockResolvedValue(null)
+    mockDb.query.users.findFirst = vi.fn().mockResolvedValue(undefined)
     const app = createTestApp(mockDb)
 
     const res = await app.request('/admin/users/missing-user', {
@@ -535,7 +536,7 @@ describe('GET /admin/oauth-clients', () => {
     const mockDb = createMockDb()
     mockDb.query.oauthClients.findMany = vi.fn().mockResolvedValue([
       {
-        id: 'consumer-local',
+        clientId: 'consumer-local',
         name: 'Consumer Local',
         redirectUris: '["http://localhost:1488/api/auth/callback"]',
         createdAt,
@@ -568,7 +569,16 @@ describe('GET /admin/oauth-clients', () => {
 
 describe('POST /admin/oauth-clients', () => {
   it('should create OAuth client with hashed secret', async () => {
-    const valuesSpy = vi.fn().mockResolvedValue(null)
+    const createdAt = new Date('2026-02-15T12:00:00.000Z')
+    const updatedAt = new Date('2026-02-15T12:00:00.000Z')
+    const returningSpy = vi.fn().mockResolvedValue([{
+      clientId: '550e8400-e29b-41d4-a716-446655440000',
+      createdAt,
+      updatedAt,
+    }])
+    const valuesSpy = vi.fn().mockReturnValue({
+      returning: returningSpy,
+    })
     const mockDb = createMockDb({
       insert: vi.fn().mockReturnValue({
         values: valuesSpy,
@@ -583,7 +593,6 @@ describe('POST /admin/oauth-clients', () => {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        id: 'test-app-local',
         name: 'Test App Local',
         redirectUris: ['http://localhost:1488/api/auth/callback'],
       }),
@@ -591,11 +600,14 @@ describe('POST /admin/oauth-clients', () => {
     const json = await res.json()
 
     expect(res.status).toBe(201)
-    expect(json).toHaveProperty('client.id', 'test-app-local')
+    expect(json).toHaveProperty('client.id', '550e8400-e29b-41d4-a716-446655440000')
     expect(json).toHaveProperty('client.name', 'Test App Local')
     expect(json).toHaveProperty('client.redirectUris')
+    expect(json).toHaveProperty('client.createdAt', createdAt.toISOString())
+    expect(json).toHaveProperty('client.updatedAt', updatedAt.toISOString())
     expect(json).toHaveProperty('clientSecret')
     expect(valuesSpy).toHaveBeenCalledTimes(1)
+    expect(returningSpy).toHaveBeenCalledTimes(1)
 
     if (
       typeof json !== 'object' ||
@@ -606,8 +618,7 @@ describe('POST /admin/oauth-clients', () => {
       throw new Error('Invalid create-client response payload')
     }
 
-    const insertPayload = valuesSpy.mock.calls[0][0] as {
-      id: string;
+    const insertPayload = (valuesSpy.mock.calls[0] ?? [])[0] as {
       name: string;
       clientSecretHash: string;
       redirectUris: string;
@@ -615,12 +626,13 @@ describe('POST /admin/oauth-clients', () => {
       updatedAt: Date;
     }
 
-    expect(insertPayload.id).toBe('test-app-local')
     expect(insertPayload.name).toBe('Test App Local')
     expect(insertPayload.clientSecretHash).toBe(await hashString(json.clientSecret))
     expect(insertPayload.redirectUris).toBe('["http://localhost:1488/api/auth/callback"]')
     expect(insertPayload.createdAt).toBeInstanceOf(Date)
     expect(insertPayload.updatedAt).toBeInstanceOf(Date)
+    const hasClientIdInInsertPayload = 'clientId' in insertPayload
+    expect(hasClientIdInInsertPayload).toBeFalsy()
   })
 
   it('should return 400 for invalid redirect URI', async () => {
@@ -634,7 +646,6 @@ describe('POST /admin/oauth-clients', () => {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        id: 'bad-client',
         name: 'Bad Client',
         redirectUris: ['ftp://example.com/callback'],
       }),
@@ -658,7 +669,6 @@ describe('POST /admin/oauth-clients', () => {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        id: 'dup-client',
         name: 'Duplicate Client',
         redirectUris: [
           'http://localhost:1488/api/auth/callback',
@@ -674,12 +684,8 @@ describe('POST /admin/oauth-clients', () => {
     })
   })
 
-  it('should return 409 when client already exists', async () => {
+  it('should return 400 when id is provided manually', async () => {
     const mockDb = createMockDb()
-    mockDb.query.oauthClients.findFirst = vi.fn().mockResolvedValue({
-      id: 'test-app-local',
-      name: 'Existing App',
-    })
     const app = createTestApp(mockDb)
 
     const res = await app.request('/admin/oauth-clients', {
@@ -696,9 +702,9 @@ describe('POST /admin/oauth-clients', () => {
     })
     const json = await res.json()
 
-    expect(res.status).toBe(409)
+    expect(res.status).toBe(400)
     expect(json).toEqual({
-      error: 'Client already exists',
+      error: 'id is generated by Passport and cannot be provided manually',
     })
   })
 
@@ -713,7 +719,6 @@ describe('POST /admin/oauth-clients', () => {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        id: 'manual-secret-client',
         name: 'Manual Secret Client',
         clientSecret: 'should-not-be-allowed',
         redirectUris: ['http://localhost:1488/api/auth/callback'],
@@ -748,7 +753,7 @@ describe('POST /admin/oauth-clients/:id/rotate-secret', () => {
   })
 
   it('should rotate secret and return plaintext secret once', async () => {
-    const returningSpy = vi.fn().mockResolvedValue([{ id: 'test-app-local' }])
+    const returningSpy = vi.fn().mockResolvedValue([{ clientId: 'test-app-local' }])
     const whereSpy = vi.fn().mockReturnValue({
       returning: returningSpy,
     })
@@ -789,7 +794,7 @@ describe('POST /admin/oauth-clients/:id/rotate-secret', () => {
 
     expect(json.clientSecret.length).toBe(64)
 
-    const updatePayload = setSpy.mock.calls[0][0] as {
+    const updatePayload = (setSpy.mock.calls[0] ?? [])[0] as {
       clientSecretHash: string;
       updatedAt: Date;
     }
@@ -801,7 +806,7 @@ describe('POST /admin/oauth-clients/:id/rotate-secret', () => {
 
 describe('DELETE /admin/oauth-clients/:id', () => {
   it('should delete existing client', async () => {
-    const returningSpy = vi.fn().mockResolvedValue([{ id: 'client-to-delete' }])
+    const returningSpy = vi.fn().mockResolvedValue([{ clientId: 'client-to-delete' }])
     const whereSpy = vi.fn().mockReturnValue({
       returning: returningSpy,
     })

@@ -11,15 +11,30 @@ export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig(event)
   const accessToken = getCookie(event, ACCESS_TOKEN_COOKIE)
   const cookieHeader = getHeader(event, 'cookie')
+  const originHeader = getHeader(event, 'origin')
+  const refererHeader = getHeader(event, 'referer')
   const headers: Record<string, string> = {}
 
-  if (cookieHeader !== null && cookieHeader !== undefined && cookieHeader !== '') {
+  if (cookieHeader !== undefined && cookieHeader !== '') {
     headers.cookie = cookieHeader
   }
 
-  if (accessToken !== undefined && accessToken !== null && accessToken !== '') {
+  if (originHeader !== undefined && originHeader !== '') {
+    headers.origin = originHeader
+  }
+
+  if (refererHeader !== undefined && refererHeader !== '') {
+    headers.referer = refererHeader
+  }
+
+  if (accessToken !== undefined && accessToken !== '') {
     const revokeUrl = new URL('/oauth/revoke', config.passportBaseUrl)
-    const revokeBody = new URLSearchParams({ token: accessToken })
+    const revokeBody = new URLSearchParams({
+      token: accessToken,
+      token_type_hint: 'access_token',
+      client_id: config.passportClientId,
+      client_secret: config.passportClientSecret,
+    })
 
     try {
       await fetch(revokeUrl.toString(), {

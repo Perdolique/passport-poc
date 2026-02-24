@@ -9,52 +9,57 @@ import {
 } from 'h3'
 import { useRuntimeConfig } from 'nitropack/runtime'
 
-export default defineEventHandler(async (event: H3Event) => {
-  const config = useRuntimeConfig(event)
-  const query = getQuery(event)
-  const targetUrl = new URL('/oauth/authorize', config.authServiceUrl)
-
+function forwardQueryParams(targetUrl: URL, query: Record<string, unknown>): void {
   for (const [key, value] of Object.entries(query)) {
     if (value !== undefined) {
-      targetUrl.searchParams.set(key, typeof value === 'string' ? value : JSON.stringify(value))
+      const normalizedValue = typeof value === 'string' ? value : JSON.stringify(value)
+
+      targetUrl.searchParams.set(key, normalizedValue)
     }
   }
+}
 
-  const headers: HeadersInit = {}
-  const cookie = getHeader(event, 'cookie')
-  const accept = getHeader(event, 'accept')
+function setHeaderIfPresent(
+  event: H3Event,
+  headers: Record<string, string>,
+  headerName: string,
+): void {
+  const headerValue = getHeader(event, headerName)
+  const hasHeaderValue = headerValue !== undefined && headerValue !== ''
 
-  if (cookie !== null && cookie !== undefined && cookie !== '') {
-    headers.cookie = cookie
+  if (!hasHeaderValue) {
+    return
   }
 
-  if (accept !== null && accept !== undefined && accept !== '') {
-    headers.accept = accept
-  }
+  headers[headerName] = headerValue
+}
 
-  const response = await fetch(targetUrl.toString(), {
-    method: 'GET',
-    headers,
-    redirect: 'manual',
-  })
-
+function forwardSetCookieHeaders(event: H3Event, response: Response): void {
   const setCookie = response.headers.getSetCookie()
-  if (setCookie.length > 0) {
-    for (const cookie of setCookie) {
-      appendResponseHeader(event, 'set-cookie', cookie)
-    }
+
+  for (const cookie of setCookie) {
+    appendResponseHeader(event, 'set-cookie', cookie)
+  }
+}
+
+function getRedirectLocation(response: Response): string | null {
+  const isRedirectResponse = response.status >= 300 && response.status < 400
+
+  if (!isRedirectResponse) {
+    return null
   }
 
-  if (response.status >= 300 && response.status < 400) {
-    const location = response.headers.get('location')
+  const location = response.headers.get('location')
+  const hasLocation = location !== null && location !== ''
 
-    if (location !== null && location !== '') {
-      return sendRedirect(event, location, response.status)
-    }
+  if (!hasLocation) {
+    return null
   }
 
-  setResponseStatus(event, response.status)
+  return location
+}
 
+async function readForwardedResponseBody(response: Response): Promise<unknown> {
   const contentType = response.headers.get('content-type')
   const isJson = contentType?.includes('application/json')
 
@@ -63,4 +68,37 @@ export default defineEventHandler(async (event: H3Event) => {
   }
 
   return response.text()
+}
+
+export default defineEventHandler(async (event: H3Event) => {
+  const config = useRuntimeConfig(event)
+  const query = getQuery(event)
+  const normalizedQuery = query as Record<string, unknown>
+  const targetUrl = new URL('/oauth/authorize', config.authServiceUrl)
+
+  forwardQueryParams(targetUrl, normalizedQuery)
+
+  const headers: Record<string, string> = {}
+  setHeaderIfPresent(event, headers, 'cookie')
+  setHeaderIfPresent(event, headers, 'accept')
+  setHeaderIfPresent(event, headers, 'origin')
+  setHeaderIfPresent(event, headers, 'referer')
+
+  const response = await fetch(targetUrl.toString(), {
+    method: 'GET',
+    headers,
+    redirect: 'manual',
+  })
+
+  forwardSetCookieHeaders(event, response)
+
+  const redirectLocation = getRedirectLocation(response)
+
+  if (redirectLocation !== null) {
+    return sendRedirect(event, redirectLocation, response.status)
+  }
+
+  setResponseStatus(event, response.status)
+
+  return readForwardedResponseBody(response)
 })

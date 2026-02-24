@@ -44,7 +44,7 @@ describe('auth-providers', () => {
     })
 
     it('should return false if provider not found', async () => {
-      mockFindFirst.mockResolvedValue(null)
+      mockFindFirst.mockResolvedValue(undefined)
 
       const result = await isProviderActive(mockDb, 'twitch')
 

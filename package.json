@@ -17,12 +17,12 @@
   "keywords": [],
   "author": "Pier Dolique (Perdoloque)",
   "license": "Unlicense",
-  "packageManager": "pnpm@10.29.3",
+  "packageManager": "pnpm@10.30.2",
   "devDependencies": {
-    "eslint-config-greenpie": "15.0.1-19",
+    "eslint-config-greenpie": "16.0.0-3",
     "husky": "9.1.7",
-    "oxlint": "1.47.0",
-    "oxlint-tsgolint": "0.11.5",
+    "oxlint": "1.50.0",
+    "oxlint-tsgolint": "0.14.2",
     "taze": "19.9.2"
   }
 }

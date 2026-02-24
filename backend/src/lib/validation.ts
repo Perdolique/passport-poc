@@ -49,7 +49,6 @@ const AdminUsersSearchQuerySchema = v.pipe(
  * Schema for validating admin OAuth client creation request body
  */
 const CreateOAuthClientBodySchema = v.object({
-  id: OAuthClientIdSchema,
   name: OAuthClientNameSchema,
   redirectUris: v.pipe(v.array(v.string()), v.minLength(1)),
 })

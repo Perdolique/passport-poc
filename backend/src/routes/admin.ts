@@ -1,6 +1,6 @@
 // oxlint-disable max-lines
 import { Hono } from 'hono'
-import { eq, desc, like } from 'drizzle-orm'
+import { eq, desc, ilike } from 'drizzle-orm'
 import * as v from 'valibot'
 import type { AppContext } from '../types'
 import { authProviders, oauthClients, users } from '../db/schema'
@@ -50,15 +50,15 @@ function isValidRedirectUri(uri: string): boolean {
 }
 
 // Apply authentication and admin middleware to all admin routes
-admin.use('*', requireAuth())
-admin.use('*', requireAdmin())
+admin.use('*', requireAuth)
+admin.use('*', requireAdmin)
 
 /**
  * GET /admin/auth-providers
  * Get list of all authentication providers with their status
  */
 admin.get('/auth-providers', async (context) => {
-  const db = context.get('db')
+  const db = context.get('dbHttp')
 
   const providers = await db.query.authProviders.findMany({
     columns: {
@@ -77,7 +77,7 @@ admin.get('/auth-providers', async (context) => {
  * Toggle authentication provider active status
  */
 admin.patch('/auth-providers/:id', async (context) => {
-  const db = context.get('db')
+  const db = context.get('dbHttp')
 
   // Validate provider ID
   const providerIdResult = v.safeParse(AuthProviderIdParamSchema, context.req.param('id'))
@@ -103,16 +103,18 @@ admin.patch('/auth-providers/:id', async (context) => {
     .where(eq(authProviders.id, providerId))
     .returning()
 
-  if (result.length === 0) {
+  const [provider] = result
+
+  if (provider === undefined) {
     return context.json({ error: 'Provider not found' }, 404)
   }
 
   return context.json({
     provider: {
-      id: result[0].id,
-      name: result[0].name,
-      type: result[0].type,
-      isActive: result[0].isActive,
+      id: provider.id,
+      name: provider.name,
+      type: provider.type,
+      isActive: provider.isActive,
     },
   })
 })
@@ -122,7 +124,7 @@ admin.patch('/auth-providers/:id', async (context) => {
  * Search users by nickname or list latest users.
  */
 admin.get('/users', async (context) => {
-  const db = context.get('db')
+  const db = context.get('dbHttp')
   const rawQuery = context.req.query('q')
   const trimmedQuery = rawQuery?.trim() ?? ''
   let normalizedQuery: string | null = null
@@ -164,7 +166,7 @@ admin.get('/users', async (context) => {
         createdAt: users.createdAt,
       })
       .from(users)
-      .where(like(users.nickname, `%${normalizedQuery}%`))
+      .where(ilike(users.nickname, `%${normalizedQuery}%`))
       .orderBy(desc(users.createdAt), desc(users.id))
       .limit(USERS_PAGE_SIZE)
   }
@@ -186,7 +188,7 @@ admin.get('/users', async (context) => {
  * Return user details and linked providers.
  */
 admin.get('/users/:userId', async (context) => {
-  const db = context.get('db')
+  const db = context.get('dbHttp')
   const userIdResult = v.safeParse(UserIdParamSchema, context.req.param('userId'))
 
   if (!userIdResult.success) {
@@ -204,7 +206,7 @@ admin.get('/users/:userId', async (context) => {
     },
   })
 
-  if (user === undefined || user === null) {
+  if (user === undefined) {
     return context.json({ error: 'User not found' }, 404)
   }
 
@@ -253,7 +255,7 @@ admin.get('/users/:userId', async (context) => {
  * Delete existing non-admin user and cascade related records.
  */
 admin.delete('/users/:userId', async (context) => {
-  const db = context.get('db')
+  const db = context.get('dbHttp')
   const userIdResult = v.safeParse(UserIdParamSchema, context.req.param('userId'))
 
   if (!userIdResult.success) {
@@ -269,7 +271,7 @@ admin.delete('/users/:userId', async (context) => {
     },
   })
 
-  if (existingUser === undefined || existingUser === null) {
+  if (existingUser === undefined) {
     return context.json({ error: 'User not found' }, 404)
   }
 
@@ -299,11 +301,11 @@ admin.delete('/users/:userId', async (context) => {
  * List registered OAuth clients for third-party applications
  */
 admin.get('/oauth-clients', async (context) => {
-  const db = context.get('db')
+  const db = context.get('dbHttp')
 
   const clients = await db.query.oauthClients.findMany({
     columns: {
-      id: true,
+      clientId: true,
       name: true,
       redirectUris: true,
       createdAt: true,
@@ -314,7 +316,7 @@ admin.get('/oauth-clients', async (context) => {
   return context.json({
     clients: clients.map((client) => {
       return {
-        id: client.id,
+        id: client.clientId,
         name: client.name,
         redirectUris: parseRedirectUris(client.redirectUris),
         createdAt: client.createdAt.toISOString(),
@@ -329,7 +331,7 @@ admin.get('/oauth-clients', async (context) => {
  * Register new OAuth client for third-party application
  */
 admin.post('/oauth-clients', async (context) => {
-  const db = context.get('db')
+  const db = context.get('dbHttp')
 
   let requestBody: unknown = null
 
@@ -343,7 +345,17 @@ admin.post('/oauth-clients', async (context) => {
 
   if (!bodyResult.success) {
     return context.json({
-      error: 'Invalid request body: id, name, and redirectUris are required',
+      error: 'Invalid request body: name and redirectUris are required',
+    }, 400)
+  }
+
+  if (
+    typeof requestBody === 'object' &&
+    requestBody !== null &&
+    'id' in requestBody
+  ) {
+    return context.json({
+      error: 'id is generated by Passport and cannot be provided manually',
     }, 400)
   }
 
@@ -357,48 +369,55 @@ admin.post('/oauth-clients', async (context) => {
     }, 400)
   }
 
-  const { id, name, redirectUris } = bodyResult.output
+  const { name, redirectUris } = bodyResult.output
 
-  if (!redirectUris.every((uri) => isValidRedirectUri(uri))) {
+  const hasOnlyValidRedirectUris = redirectUris.every((uri) => isValidRedirectUri(uri))
+
+  if (!hasOnlyValidRedirectUris) {
     return context.json({
       error: 'Invalid request body: redirectUris must contain valid http/https URLs',
     }, 400)
   }
 
-  if (new Set(redirectUris).size !== redirectUris.length) {
+  const hasUniqueRedirectUris = new Set(redirectUris).size === redirectUris.length
+
+  if (!hasUniqueRedirectUris) {
     return context.json({
       error: 'Invalid request body: redirectUris must be unique',
     }, 400)
   }
 
-  const existingClient = await db.query.oauthClients.findFirst({
-    where: { id },
-  })
-
-  if (existingClient !== null && existingClient !== undefined) {
-    return context.json({ error: 'Client already exists' }, 409)
-  }
-
   const initialSecret = generateRandomString(32)
   const secretHash = await hashString(initialSecret)
   const timestamp = new Date()
+  const insertedClients = await db
+    .insert(oauthClients)
+    .values({
+      name,
+      clientSecretHash: secretHash,
+      redirectUris: JSON.stringify(redirectUris),
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    })
+    .returning({
+      clientId: oauthClients.clientId,
+      createdAt: oauthClients.createdAt,
+      updatedAt: oauthClients.updatedAt,
+    })
 
-  await db.insert(oauthClients).values({
-    id,
-    name,
-    clientSecretHash: secretHash,
-    redirectUris: JSON.stringify(redirectUris),
-    createdAt: timestamp,
-    updatedAt: timestamp,
-  })
+  const [createdClient] = insertedClients
+
+  if (createdClient === undefined) {
+    throw new Error('Failed to create OAuth client')
+  }
 
   return context.json({
     client: {
-      id,
+      id: createdClient.clientId,
       name,
       redirectUris,
-      createdAt: timestamp.toISOString(),
-      updatedAt: timestamp.toISOString(),
+      createdAt: createdClient.createdAt.toISOString(),
+      updatedAt: createdClient.updatedAt.toISOString(),
     },
     clientSecret: initialSecret,
   }, 201)
@@ -410,7 +429,7 @@ admin.post('/oauth-clients', async (context) => {
  * Secret is returned once in response and never stored in plaintext.
  */
 admin.post('/oauth-clients/:id/rotate-secret', async (context) => {
-  const db = context.get('db')
+  const db = context.get('dbHttp')
   const clientIdResult = v.safeParse(OAuthClientIdParamSchema, context.req.param('id'))
 
   if (!clientIdResult.success) {
@@ -428,9 +447,9 @@ admin.post('/oauth-clients/:id/rotate-secret', async (context) => {
       clientSecretHash,
       updatedAt,
     })
-    .where(eq(oauthClients.id, clientId))
+    .where(eq(oauthClients.clientId, clientId))
     .returning({
-      id: oauthClients.id,
+      clientId: oauthClients.clientId,
     })
 
   if (updatedClient.length === 0) {
@@ -449,7 +468,7 @@ admin.post('/oauth-clients/:id/rotate-secret', async (context) => {
  * Delete registered OAuth client.
  */
 admin.delete('/oauth-clients/:id', async (context) => {
-  const db = context.get('db')
+  const db = context.get('dbHttp')
   const clientIdResult = v.safeParse(OAuthClientIdParamSchema, context.req.param('id'))
 
   if (!clientIdResult.success) {
@@ -460,9 +479,9 @@ admin.delete('/oauth-clients/:id', async (context) => {
 
   const deletedClient = await db
     .delete(oauthClients)
-    .where(eq(oauthClients.id, clientId))
+    .where(eq(oauthClients.clientId, clientId))
     .returning({
-      id: oauthClients.id,
+      clientId: oauthClients.clientId,
     })
 
   if (deletedClient.length === 0) {

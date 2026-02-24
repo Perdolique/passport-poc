@@ -38,19 +38,19 @@ function createMockDb(overrides: Record<string, unknown> = {}) {
   return {
     query: {
       sessions: {
-        findFirst: vi.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockResolvedValue(undefined),
       },
       oauthClients: {
-        findFirst: vi.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockResolvedValue(undefined),
       },
       authorizationCodes: {
-        findFirst: vi.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockResolvedValue(undefined),
       },
       accessTokens: {
-        findFirst: vi.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockResolvedValue(undefined),
       },
       refreshTokens: {
-        findFirst: vi.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockResolvedValue(undefined),
       },
     },
     insert,
@@ -72,7 +72,8 @@ function createTestApp(
 
   // Mock database middleware
   app.use('*', async (context, next) => {
-    context.set('db', mockDb as never)
+    context.set('dbHttp', mockDb as never)
+    context.set('dbWs', mockDb as never)
     context.env = {
       SECURITY_STRICT_OAUTH21: 'false',
       ...envOverrides,
@@ -182,7 +183,7 @@ describe('GET /oauth/authorize', () => {
 
   it('should return 400 for invalid client', async () => {
     const mockDb = createMockDb()
-    mockDb.query.oauthClients.findFirst = vi.fn().mockResolvedValue(null)
+    mockDb.query.oauthClients.findFirst = vi.fn().mockResolvedValue(undefined)
 
     const app = createTestApp(mockDb)
     const res = await app.request(
@@ -339,7 +340,7 @@ describe('POST /oauth/token - authorization_code', () => {
 
   it('should return 401 for invalid client', async () => {
     const mockDb = createMockDb()
-    mockDb.query.oauthClients.findFirst = vi.fn().mockResolvedValue(null)
+    mockDb.query.oauthClients.findFirst = vi.fn().mockResolvedValue(undefined)
 
     const app = createTestApp(mockDb)
     const res = await app.request('/oauth/token', {
@@ -414,7 +415,7 @@ describe('POST /oauth/token - authorization_code', () => {
       id: 'test-client',
       clientSecretHash,
     })
-    mockDb.query.authorizationCodes.findFirst = vi.fn().mockResolvedValue(null)
+    mockDb.query.authorizationCodes.findFirst = vi.fn().mockResolvedValue(undefined)
 
     const app = createTestApp(mockDb)
     const res = await app.request('/oauth/token', {
@@ -656,7 +657,7 @@ describe('POST /oauth/token - refresh_token', () => {
       id: 'test-client',
       clientSecretHash,
     })
-    mockDb.query.refreshTokens.findFirst = vi.fn().mockResolvedValue(null)
+    mockDb.query.refreshTokens.findFirst = vi.fn().mockResolvedValue(undefined)
 
     const app = createTestApp(mockDb)
     const res = await app.request('/oauth/token', {
@@ -847,7 +848,7 @@ describe('GET /oauth/userinfo', () => {
 
   it('should return 401 for invalid access token', async () => {
     const mockDb = createMockDb()
-    mockDb.query.accessTokens.findFirst = vi.fn().mockResolvedValue(null)
+    mockDb.query.accessTokens.findFirst = vi.fn().mockResolvedValue(undefined)
 
     const app = createTestApp(mockDb)
     const res = await app.request('/oauth/userinfo', {

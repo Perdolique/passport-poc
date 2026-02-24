@@ -1,5 +1,5 @@
 import type { UserRole } from './db/schema'
-import type { Database } from './db/client'
+import type { Database, WsDatabase } from './db/client'
 
 /** Available auth provider identifiers */
 type AuthProviderId = 'anonymous' | 'twitch'
@@ -9,7 +9,8 @@ type AuthProviderType = 'anonymous' | 'oauth'
 
 
 interface Variables {
-  db: Database;
+  dbHttp: Database;
+  dbWs: WsDatabase;
   userId?: string;
   userRole?: UserRole;
 }

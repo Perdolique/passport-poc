@@ -1,24 +1,36 @@
-import { describe, it, expect, vi } from 'vitest'
-import { createDb } from '../client'
+import { describe, it, expect } from 'vitest'
+import { createHttpDb, createWsDb } from '../client'
 
-describe(createDb, () => {
+const TEST_CONNECTION_STRING = 'postgresql://user:pass@localhost:5432/passport_test'
+
+describe(createHttpDb, () => {
   it('should create a database client with relations', () => {
-    // Mock D1 database instance
-    const mockD1 = {} as never
+    const db = createHttpDb(TEST_CONNECTION_STRING)
 
-    const db = createDb(mockD1)
-
-    // The function should return an object (drizzle instance)
     expect(db).toBeDefined()
     expect(typeof db).toBe('object')
   })
 
-  it('should pass the D1 instance to drizzle', () => {
-    const mockD1 = { prepare: vi.fn() } as never
+  it('should return the same instance for the same connection string', () => {
+    const db1 = createHttpDb(TEST_CONNECTION_STRING)
+    const db2 = createHttpDb(TEST_CONNECTION_STRING)
 
-    const db = createDb(mockD1)
+    expect(db1).toBe(db2)
+  })
+})
 
-    // Verify drizzle instance is returned
+describe(createWsDb, () => {
+  it('should create a database client with relations', () => {
+    const db = createWsDb(TEST_CONNECTION_STRING)
+
     expect(db).toBeDefined()
+    expect(typeof db).toBe('object')
+  })
+
+  it('should return the same instance for the same connection string', () => {
+    const db1 = createWsDb(TEST_CONNECTION_STRING)
+    const db2 = createWsDb(TEST_CONNECTION_STRING)
+
+    expect(db1).toBe(db2)
   })
 })

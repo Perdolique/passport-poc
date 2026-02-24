@@ -1,6 +1,17 @@
 // oxlint-disable max-lines
 import type { AuthProviderId, AuthProviderType } from '@/types'
-import { sqliteTable, text, integer, uniqueIndex, index, check } from 'drizzle-orm/sqlite-core'
+import {
+  pgTable,
+  text,
+  boolean,
+  timestamp,
+  uuid,
+  uniqueIndex,
+  index,
+  check,
+  jsonb,
+  type AnyPgColumn,
+} from 'drizzle-orm/pg-core'
 import { sql } from 'drizzle-orm'
 
 /**
@@ -10,9 +21,6 @@ import { sql } from 'drizzle-orm'
 interface BaseOAuthConfig {
   authorizationUrl: string;
   tokenUrl: string;
-  scopes?: string;
-  // Default: ' ' (space)
-  scopesSeparator?: string;
 }
 
 interface AnonymousProviderConfig {
@@ -38,59 +46,52 @@ type UserRole = 'user' | 'admin'
 
 /**
  * Auth providers table - configurable authentication methods
- * Includes both OAuth providers (twitch, google) and special methods (anonymous)
+ * Includes both OAuth providers (twitch) and special methods (anonymous)
  * All provider-specific config stored in metadata JSON for flexibility
  */
-const authProviders = sqliteTable('auth_providers', {
+const authProviders = pgTable('auth_providers', {
   /** Predefined provider IDs ('anonymous', 'twitch') */
   id:
     text('id')
-    .primaryKey()
-    .$type<AuthProviderId>(),
+      .primaryKey()
+      .$type<AuthProviderId>(),
 
   name:
     text('name')
-    .notNull(),
+      .notNull(),
 
   /** Provider type ('oauth' or 'anonymous') */
   type:
     text('type')
-    .notNull()
-    .$type<AuthProviderType>(),
+      .notNull()
+      .$type<AuthProviderType>(),
 
-  /** Whether the provider is currently enabled or  */
+  /** Whether the provider is currently enabled */
   isActive:
-    integer('is_active', {
-      mode: 'boolean',
-    })
-    .notNull()
-    .default(true),
+    boolean('is_active')
+      .notNull()
+      .default(true),
 
   // Provider-specific configuration (JSON serialized)
-  // Contains OAuth credentials, URLs, and custom settings per provider
   config:
-    text('config', {
-      mode: 'json',
-    })
-    .$type<ProviderConfig | null>(),
+    jsonb('config')
+      .$type<ProviderConfig | null>(),
 
   createdAt:
-    integer('created_at', {
-      mode: 'timestamp'
+    timestamp('created_at', {
+      mode: 'date',
+      withTimezone: true,
     })
-    .notNull()
-    .$defaultFn(
-      () => new Date()
-    ),
+      .notNull()
+      .defaultNow(),
 
   updatedAt:
-    integer('updated_at', {
-      mode: 'timestamp'
+    timestamp('updated_at', {
+      mode: 'date',
+      withTimezone: true,
     })
-    .notNull()
-    .$defaultFn(
-      () => new Date()
-    ),
+      .notNull()
+      .defaultNow(),
 }, (table) => [
   check(
     'auth_providers_id_check',
@@ -105,29 +106,30 @@ const authProviders = sqliteTable('auth_providers', {
 /**
  * Users table - stores all user accounts (both anonymous and linked)
  */
-const users = sqliteTable('users', {
+const users = pgTable('users', {
   id:
-    text('id')
-    .primaryKey(),
+    uuid('id')
+      .primaryKey()
+      .notNull()
+      .default(sql`uuidv7()`),
 
   nickname:
     text('nickname')
-    .notNull(),
+      .notNull(),
 
   role:
     text('role')
-    .notNull()
-    .default('user')
-    .$type<UserRole>(),
+      .notNull()
+      .default('user')
+      .$type<UserRole>(),
 
   createdAt:
-    integer('created_at', {
-      mode: 'timestamp',
+    timestamp('created_at', {
+      mode: 'date',
+      withTimezone: true,
     })
-    .notNull()
-    .$defaultFn(
-      () => new Date(),
-    ),
+      .notNull()
+      .defaultNow(),
 }, (table) => [
   check(
     'users_role_check',
@@ -139,114 +141,123 @@ const users = sqliteTable('users', {
 
 /**
  * OAuth clients table - registered applications that can authenticate via Passport
- * These are external services (SERVICE_1, SERVICE_2, etc.) that use "Login with Passport"
  */
-const oauthClients = sqliteTable('oauth_clients', {
+const oauthClients = pgTable('oauth_clients', {
   id:
-    text('id')
-    .primaryKey(),
+    uuid('id')
+      .primaryKey()
+      .notNull()
+      .default(sql`uuidv7()`),
+
+  clientId:
+    text('client_id')
+      .notNull()
+      .default(sql`gen_random_uuid()::text`),
 
   name:
     text('name')
-    .notNull(),
+      .notNull(),
 
   // Hash of client secret for security (never store plaintext secret)
   clientSecretHash:
     text('client_secret_hash')
-    .notNull(),
+      .notNull(),
 
   // JSON array of allowed redirect URIs
   redirectUris:
     text('redirect_uris')
-    .notNull(),
+      .notNull(),
 
   createdAt:
-    integer('created_at', {
-      mode: 'timestamp',
+    timestamp('created_at', {
+      mode: 'date',
+      withTimezone: true,
     })
-    .notNull()
-    .$defaultFn(
-      () => new Date(),
-    ),
+      .notNull()
+      .defaultNow(),
 
   updatedAt:
-    integer('updated_at', {
-      mode: 'timestamp',
+    timestamp('updated_at', {
+      mode: 'date',
+      withTimezone: true,
     })
-    .notNull()
-    .$defaultFn(
-      () => new Date(),
-    ),
-})
+      .notNull()
+      .defaultNow(),
+}, (table) => [
+  uniqueIndex('oauth_clients_client_id_idx').on(table.clientId),
+])
 
 /**
  * Sessions table - stores active user sessions with opaque tokens
  * Token is hashed before storage for security
  */
-const sessions = sqliteTable('sessions', {
+const sessions = pgTable('sessions', {
   id:
-    text('id')
-    .primaryKey(),
+    uuid('id')
+      .primaryKey()
+      .notNull()
+      .default(sql`uuidv7()`),
 
   // Hash of session token for security (never store plaintext token)
   tokenHash:
     text('token_hash')
-    .notNull()
-    .unique(),
+      .notNull()
+      .unique(),
 
   userId:
-    text('user_id')
-    .notNull()
-    .references(
-      () => users.id,
-      { onDelete: 'cascade' },
-    ),
+    uuid('user_id')
+      .notNull()
+      .references(
+        () => users.id,
+        { onDelete: 'cascade' },
+      ),
 
   expiresAt:
-    integer('expires_at', {
-      mode: 'timestamp',
+    timestamp('expires_at', {
+      mode: 'date',
+      withTimezone: true,
     })
-    .notNull(),
+      .notNull(),
 
   createdAt:
-    integer('created_at', {
-      mode: 'timestamp',
+    timestamp('created_at', {
+      mode: 'date',
+      withTimezone: true,
     })
-    .notNull()
-    .$defaultFn(
-      () => new Date(),
-    ),
+      .notNull()
+      .defaultNow(),
 })
 
 /**
  * OAuth accounts table - links external OAuth providers to users
- * Supports multiple providers per user (future: add more providers)
  */
-const oauthAccounts = sqliteTable('oauth_accounts', {
+const oauthAccounts = pgTable('oauth_accounts', {
   id:
-    text('id')
-    .primaryKey(),
+    uuid('id')
+      .primaryKey()
+      .notNull()
+      .default(sql`uuidv7()`),
 
   // Reference to auth_providers
   providerId:
     text('provider_id')
-    .notNull()
-    .references(
-      () => authProviders.id,
-      { onDelete: 'cascade' },
-    ),
+      .notNull()
+      .references(
+        () => authProviders.id,
+        { onDelete: 'cascade' },
+      ),
 
   providerUserId:
     text('provider_user_id')
-    .notNull(),
+      .notNull(),
 
   userId:
-    text('user_id')
-    .notNull()
-    .references(
-      () => users.id,
-      { onDelete: 'cascade' },
-    ),
+    uuid('user_id')
+      .notNull()
+      .references(
+        () => users.id,
+        { onDelete: 'cascade' },
+      ),
 
   providerLogin:
     text('provider_login'),
@@ -258,22 +269,20 @@ const oauthAccounts = sqliteTable('oauth_accounts', {
     text('provider_profile_image_url'),
 
   createdAt:
-    integer('created_at', {
-      mode: 'timestamp',
+    timestamp('created_at', {
+      mode: 'date',
+      withTimezone: true,
     })
-    .notNull()
-    .$defaultFn(
-      () => new Date(),
-    ),
+      .notNull()
+      .defaultNow(),
 
   updatedAt:
-    integer('updated_at', {
-      mode: 'timestamp',
+    timestamp('updated_at', {
+      mode: 'date',
+      withTimezone: true,
     })
-    .notNull()
-    .$defaultFn(
-      () => new Date(),
-    ),
+      .notNull()
+      .defaultNow(),
 }, (table) => [
   uniqueIndex('oauth_accounts_provider_user_idx').on(table.providerId, table.providerUserId),
   uniqueIndex('oauth_accounts_user_provider_idx').on(table.userId, table.providerId),
@@ -282,37 +291,38 @@ const oauthAccounts = sqliteTable('oauth_accounts', {
 
 /**
  * Authorization codes table - temporary codes for OAuth2 authorization code flow
- * Used when external services authenticate via Passport
  */
-const authorizationCodes = sqliteTable('authorization_codes', {
+const authorizationCodes = pgTable('authorization_codes', {
   id:
-    text('id')
-    .primaryKey(),
+    uuid('id')
+      .primaryKey()
+      .notNull()
+      .default(sql`uuidv7()`),
 
   codeHash:
     text('code_hash')
-    .notNull()
-    .unique(),
+      .notNull()
+      .unique(),
 
   clientId:
     text('client_id')
-    .notNull()
-    .references(
-      () => oauthClients.id,
-      { onDelete: 'cascade' },
-    ),
+      .notNull()
+      .references(
+        () => oauthClients.clientId,
+        { onDelete: 'cascade' },
+      ),
 
   userId:
-    text('user_id')
-    .notNull()
-    .references(
-      () => users.id,
-      { onDelete: 'cascade' },
-    ),
+    uuid('user_id')
+      .notNull()
+      .references(
+        () => users.id,
+        { onDelete: 'cascade' },
+      ),
 
   redirectUri:
     text('redirect_uri')
-    .notNull(),
+      .notNull(),
 
   // Space-separated scopes (optional for now)
   scope:
@@ -322,136 +332,142 @@ const authorizationCodes = sqliteTable('authorization_codes', {
   codeChallenge:
     text('code_challenge'),
 
-  // 'S256' or 'plain'
+  // 'S256'
   codeChallengeMethod:
     text('code_challenge_method'),
 
   expiresAt:
-    integer('expires_at', {
-      mode: 'timestamp',
+    timestamp('expires_at', {
+      mode: 'date',
+      withTimezone: true,
     })
-    .notNull(),
+      .notNull(),
 
   createdAt:
-    integer('created_at', {
-      mode: 'timestamp',
+    timestamp('created_at', {
+      mode: 'date',
+      withTimezone: true,
     })
-    .notNull()
-    .$defaultFn(
-      () => new Date(),
-    ),
+      .notNull()
+      .defaultNow(),
 })
 
 /**
  * Access tokens table - tokens issued to OAuth clients for API access
  */
-const accessTokens = sqliteTable('access_tokens', {
+const accessTokens = pgTable('access_tokens', {
   id:
-    text('id')
-    .primaryKey(),
+    uuid('id')
+      .primaryKey()
+      .notNull()
+      .default(sql`uuidv7()`),
 
   tokenHash:
     text('token_hash')
-    .notNull()
-    .unique(),
+      .notNull()
+      .unique(),
 
   clientId:
     text('client_id')
-    .notNull()
-    .references(
-      () => oauthClients.id,
-      { onDelete: 'cascade' },
-    ),
+      .notNull()
+      .references(
+        () => oauthClients.clientId,
+        { onDelete: 'cascade' },
+      ),
 
   userId:
-    text('user_id')
-    .notNull()
-    .references(
-      () => users.id,
-      { onDelete: 'cascade' },
-    ),
+    uuid('user_id')
+      .notNull()
+      .references(
+        () => users.id,
+        { onDelete: 'cascade' },
+      ),
 
   scope:
     text('scope'),
 
   expiresAt:
-    integer('expires_at', {
-      mode: 'timestamp',
+    timestamp('expires_at', {
+      mode: 'date',
+      withTimezone: true,
     })
-    .notNull(),
+      .notNull(),
 
   createdAt:
-    integer('created_at', {
-      mode: 'timestamp',
+    timestamp('created_at', {
+      mode: 'date',
+      withTimezone: true,
     })
-    .notNull()
-    .$defaultFn(
-      () => new Date(),
-    ),
+      .notNull()
+      .defaultNow(),
 })
 
 /**
  * Refresh tokens table - long-lived tokens for obtaining new access tokens
  */
-const refreshTokens = sqliteTable('refresh_tokens', {
+const refreshTokens = pgTable('refresh_tokens', {
   id:
-    text('id')
-    .primaryKey(),
+    uuid('id')
+      .primaryKey()
+      .notNull()
+      .default(sql`uuidv7()`),
 
   tokenHash:
     text('token_hash')
-    .notNull()
-    .unique(),
+      .notNull()
+      .unique(),
 
   clientId:
     text('client_id')
-    .notNull()
-    .references(
-      () => oauthClients.id,
-      { onDelete: 'cascade' },
-    ),
+      .notNull()
+      .references(
+        () => oauthClients.clientId,
+        { onDelete: 'cascade' },
+      ),
 
   userId:
-    text('user_id')
-    .notNull()
-    .references(
-      () => users.id,
-      { onDelete: 'cascade' },
-    ),
+    uuid('user_id')
+      .notNull()
+      .references(
+        () => users.id,
+        { onDelete: 'cascade' },
+      ),
 
   familyId:
-    text('family_id')
-    .notNull(),
+    uuid('family_id')
+      .notNull()
+      .default(sql`uuidv7()`),
 
   rotatedFromId:
-    text('rotated_from_id')
-    .references(
-      (): ReturnType<typeof text> => refreshTokens.id,
-      { onDelete: 'set null' },
-    ),
+    uuid('rotated_from_id')
+      .references(
+        (): AnyPgColumn => refreshTokens.id,
+        { onDelete: 'set null' },
+      ),
 
   revokedAt:
-    integer('revoked_at', {
-      mode: 'timestamp',
+    timestamp('revoked_at', {
+      mode: 'date',
+      withTimezone: true,
     }),
 
   scope:
     text('scope'),
 
   expiresAt:
-    integer('expires_at', {
-      mode: 'timestamp',
+    timestamp('expires_at', {
+      mode: 'date',
+      withTimezone: true,
     })
-    .notNull(),
+      .notNull(),
 
   createdAt:
-    integer('created_at', {
-      mode: 'timestamp',
+    timestamp('created_at', {
+      mode: 'date',
+      withTimezone: true,
     })
-    .notNull()
-    .$defaultFn(
-      () => new Date(),
-    ),
+      .notNull()
+      .defaultNow(),
 }, (table) => [
   index('refresh_tokens_family_id_idx').on(table.familyId),
   index('refresh_tokens_expires_at_idx').on(table.expiresAt),

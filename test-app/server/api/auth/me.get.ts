@@ -106,7 +106,7 @@ export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig(event)
   const accessToken = getCookie(event, ACCESS_TOKEN_COOKIE)
 
-  if (accessToken === undefined || accessToken === null || accessToken === '') {
+  if (accessToken === undefined || accessToken === '') {
     throw createError({
       statusCode: 401,
       statusMessage: 'Not authenticated',
@@ -138,7 +138,7 @@ export default defineEventHandler(async (event) => {
 
   const refreshToken = getCookie(event, REFRESH_TOKEN_COOKIE)
 
-  if (refreshToken === undefined || refreshToken === null || refreshToken === '') {
+  if (refreshToken === undefined || refreshToken === '') {
     clearTokenCookies(event)
     throw createError({
       statusCode: 401,

@@ -3,7 +3,6 @@ import * as v from 'valibot'
 const TWITCH_AUTH_URL = 'https://id.twitch.tv/oauth2/authorize'
 const TWITCH_TOKEN_URL = 'https://id.twitch.tv/oauth2/token'
 const TWITCH_USERS_URL = 'https://api.twitch.tv/helix/users'
-const DEFAULT_TWITCH_SCOPES: string[] = []
 
 /**
  * Schema for Twitch OAuth token response
@@ -46,18 +45,13 @@ function buildTwitchAuthUrl(params: {
   redirectUri: string;
   state: string;
   codeChallenge: string;
-  scopes?: string[];
 }): string {
-  const { clientId, redirectUri, state, codeChallenge, scopes } = params
+  const { clientId, redirectUri, state, codeChallenge } = params
   const url = new URL(TWITCH_AUTH_URL)
 
   url.searchParams.set('client_id', clientId)
   url.searchParams.set('redirect_uri', redirectUri)
   url.searchParams.set('response_type', 'code')
-  url.searchParams.set(
-    'scope',
-    scopes === undefined ? DEFAULT_TWITCH_SCOPES.join(' ') : scopes.join(' '),
-  )
 
   url.searchParams.set('state', state)
   url.searchParams.set('code_challenge', codeChallenge)
@@ -129,11 +123,13 @@ async function getTwitchUser(params: {
   const json = await response.json()
   const data = v.parse(TwitchUsersResponseSchema, json)
 
-  if (data.data.length === 0) {
+  const [twitchUser] = data.data
+
+  if (twitchUser === undefined) {
     throw new Error('No Twitch user found')
   }
 
-  return data.data[0]
+  return twitchUser
 }
 
 export { buildTwitchAuthUrl, exchangeTwitchCode, getTwitchUser }

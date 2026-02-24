@@ -62,11 +62,7 @@ function formatDate(isoDate: string): string {
 async function fetchUsers(): Promise<void> {
   errorMessage.value = null
 
-  if (loading.value) {
-    searching.value = false
-  } else {
-    searching.value = true
-  }
+  searching.value = !loading.value
 
   try {
     const query = activeQuery.value === '' ? undefined : { 'q': activeQuery.value }
@@ -77,11 +73,7 @@ async function fetchUsers(): Promise<void> {
 
     users.value = data.users
   } catch (error) {
-    if (error instanceof FetchError) {
-      errorMessage.value = error.data?.error || 'Failed to load users'
-    } else {
-      errorMessage.value = 'Failed to load users'
-    }
+    errorMessage.value = error instanceof FetchError ? error.data?.error || 'Failed to load users' : 'Failed to load users'
   } finally {
     loading.value = false
     searching.value = false

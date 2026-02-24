@@ -35,7 +35,7 @@ function toOrigin(rawValue: string): string | null {
 }
 
 function parseOriginList(rawValue: string | undefined): string[] {
-  if (rawValue === undefined || rawValue === null || rawValue === '') {
+  if (rawValue === undefined || rawValue === '') {
     return []
   }
 

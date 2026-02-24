@@ -6,7 +6,7 @@ import { secureHeaders } from 'hono/secure-headers'
 
 /**
  * These tests verify the app structure and middleware configuration.
- * Since the actual app requires Cloudflare Workers environment (D1 database),
+ * Since the actual app requires Cloudflare Workers environment (Neon runtime vars),
  * we create a minimal test app that mirrors the middleware setup.
  */
 

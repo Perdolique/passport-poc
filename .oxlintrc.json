@@ -44,8 +44,7 @@
     {
     // Define Node.js environment for some files
     "files": [
-      "drizzle.config.ts",
-      "drizzle.local.config.ts"
+      "**/drizzle.config.ts"
     ],
 
     "env": {
@@ -80,7 +79,6 @@
       // Files with default exports
       "files": [
         "**/drizzle.config.ts",
-        "**/drizzle.local.config.ts",
         "**/vitest.config.ts",
         "**/nuxt.config.ts",
         "frontend/app/middleware/*.ts",

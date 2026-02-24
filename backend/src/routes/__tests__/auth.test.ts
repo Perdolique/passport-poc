@@ -7,21 +7,65 @@ import type { AppContext } from '../../types'
  * Mock database with query builders
  */
 function createMockDb(overrides: Record<string, unknown> = {}) {
+  const insertValues = vi.fn().mockImplementation((payload: Record<string, unknown>) => {
+    return {
+      returning: vi.fn().mockImplementation(() => {
+        const { nickname } = payload
+
+        if (typeof nickname === 'string') {
+          return [{
+            id: 'user-1',
+            nickname,
+          }]
+        }
+
+        return [{
+          id: 'session-1',
+        }]
+      }),
+    }
+  })
+
+  const insert = vi.fn().mockReturnValue({
+    values: insertValues,
+  })
+
+  const transactionInsertValues = vi.fn().mockImplementation((payload: Record<string, unknown>) => {
+    return {
+      returning: vi.fn().mockImplementation(() => {
+        const { nickname } = payload
+
+        if (typeof nickname === 'string') {
+          return [{
+            id: 'user-2',
+            nickname,
+          }]
+        }
+
+        return [{
+          id: 'oauth-account-1',
+        }]
+      }),
+    }
+  })
+
+  const transactionInsert = vi.fn().mockReturnValue({
+    values: transactionInsertValues,
+  })
+
   return {
     query: {
       authProviders: {
         findFirst: vi.fn().mockResolvedValue({ id: 'anonymous', isActive: true }),
       },
       sessions: {
-        findFirst: vi.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockResolvedValue(undefined),
       },
       oauthAccounts: {
-        findFirst: vi.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockResolvedValue(undefined),
       },
     },
-    insert: vi.fn().mockReturnValue({
-      values: vi.fn().mockResolvedValue(null),
-    }),
+    insert,
     update: vi.fn().mockReturnValue({
       set: vi.fn().mockReturnValue({
         where: vi.fn().mockResolvedValue(null),
@@ -30,6 +74,11 @@ function createMockDb(overrides: Record<string, unknown> = {}) {
     delete: vi.fn().mockReturnValue({
       where: vi.fn().mockResolvedValue(null),
     }),
+    transaction: vi.fn().mockImplementation((runInTransaction: (tx: { insert: typeof transactionInsert }) => unknown) =>
+      runInTransaction({
+        insert: transactionInsert,
+      }),
+    ),
     ...overrides,
   }
 }
@@ -42,7 +91,8 @@ function createTestApp(mockDb: ReturnType<typeof createMockDb>) {
 
   // Mock database middleware
   app.use('*', async (context, next) => {
-    context.set('db', mockDb as never)
+    context.set('dbHttp', mockDb as never)
+    context.set('dbWs', mockDb as never)
     await next()
   })
 
@@ -65,7 +115,14 @@ function createTestApp(mockDb: ReturnType<typeof createMockDb>) {
 
 describe('POST /auth/anonymous', () => {
   it('should insert user with generated nickname', async () => {
-    const valuesSpy = vi.fn().mockResolvedValue(null)
+    const valuesSpy = vi.fn().mockImplementation((payload: Record<string, unknown>) => {
+      return {
+        returning: vi.fn().mockResolvedValue([{
+          id: 'user-1',
+          nickname: payload.nickname,
+        }]),
+      }
+    })
     const mockDb = createMockDb({
       insert: vi.fn().mockReturnValue({
         values: valuesSpy,
@@ -130,7 +187,7 @@ describe('POST /auth/anonymous', () => {
 
   it('should return 403 when anonymous provider not found', async () => {
     const mockDb = createMockDb()
-    mockDb.query.authProviders.findFirst = vi.fn().mockResolvedValue(null)
+    mockDb.query.authProviders.findFirst = vi.fn().mockResolvedValue(undefined)
 
     const app = createTestApp(mockDb)
     const res = await app.request('/auth/anonymous', { method: 'POST' })
@@ -338,7 +395,7 @@ describe('GET /auth/session', () => {
 
   it('should return 401 when session is invalid', async () => {
     const mockDb = createMockDb()
-    mockDb.query.sessions.findFirst = vi.fn().mockResolvedValue(null)
+    mockDb.query.sessions.findFirst = vi.fn().mockResolvedValue(undefined)
 
     const app = createTestApp(mockDb)
     const res = await app.request('/auth/session', {

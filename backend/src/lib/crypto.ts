@@ -10,13 +10,6 @@ function generateRandomString(length: number): string {
 }
 
 /**
- * Generate a random UUID v4
- */
-function generateId(): string {
-  return crypto.randomUUID()
-}
-
-/**
  * Hash a string using SHA-256
  */
 async function hashString(input: string): Promise<string> {
@@ -33,6 +26,20 @@ async function hashString(input: string): Promise<string> {
   }
 
   return result.join('')
+}
+
+/**
+ * Base64 URL-safe encoding (no padding)
+ */
+function base64UrlEncode(buffer: Uint8Array): string {
+  const base64 = btoa(
+    String.fromCodePoint(...buffer),
+  )
+
+  return base64
+    .replaceAll('+', '-')
+    .replaceAll('/', '_')
+    .replace(/=+$/, '')
 }
 
 /**
@@ -60,20 +67,6 @@ async function generateCodeChallenge(verifier: string): Promise<string> {
 }
 
 /**
- * Base64 URL-safe encoding (no padding)
- */
-function base64UrlEncode(buffer: Uint8Array): string {
-  const base64 = btoa(
-    String.fromCodePoint(...buffer),
-  )
-
-  return base64
-    .replaceAll('+', '-')
-    .replaceAll('/', '_')
-    .replace(/=+$/, '')
-}
-
-/**
  * Constant-time string comparison to prevent timing attacks
  * Uses a manual implementation since crypto.subtle.timingSafeEqual is not universally available
  */
@@ -87,8 +80,8 @@ function timingSafeEqual(str1: string, str2: string): boolean {
   let result = Math.abs(aBuffer.length - bBuffer.length)
   
   for (let index = 0; index < maxLength; index += 1) {
-    const aByte = index < aBuffer.length ? aBuffer[index] : 0
-    const bByte = index < bBuffer.length ? bBuffer[index] : 0
+    const aByte = index < aBuffer.length ? (aBuffer[index] ?? 0) : 0
+    const bByte = index < bBuffer.length ? (bBuffer[index] ?? 0) : 0
 
     result += Math.abs(aByte - bByte)
   }
@@ -136,7 +129,6 @@ function createExpirationDate(days: number): Date {
 
 export {
   generateRandomString,
-  generateId,
   hashString,
   verifyHash,
   generateCodeVerifier,
